@@ -162,6 +162,7 @@ export const useNetflixStore = create<NetflixStore>()(
           media_type: getMediaType(item),
           title: getTitle(item),
           poster_path: item.poster_path,
+          vote_average: item.vote_average,
           progress,
           lastWatched: Date.now(),
         };

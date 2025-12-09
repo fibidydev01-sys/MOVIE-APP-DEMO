@@ -1,0 +1,4644 @@
+=====================================
+PROJECT FILES COLLECTION
+Generated: Wed, Dec 10, 2025  4:21:14 AM
+=====================================
+
+
+=====================================
+FILE: app/browse/page.tsx
+=====================================
+
+// ============================================================
+// BROWSE PAGE
+// ============================================================
+
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { ChevronDown, X } from 'lucide-react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
+import { MovieGrid } from '@/components/movie/MovieGrid';
+import { MovieModal } from '@/components/movie/MovieModal';
+import { cn } from '@/lib/utils';
+import { useDiscoverMovies } from '@/hooks/useMovies';
+import { MOVIE_GENRES, TV_GENRES, SORT_OPTIONS } from '@/lib/constants';
+import type { MediaItem } from '@/types/movie';
+
+export default function BrowsePage() {
+  const searchParams = useSearchParams();
+  const typeParam = searchParams.get('type') || 'movie';
+  const genreParam = searchParams.get('genre');
+
+  const [mediaType, setMediaType] = useState<'movie' | 'tv'>(typeParam as 'movie' | 'tv');
+  const [selectedGenre, setSelectedGenre] = useState<number | null>(genreParam ? parseInt(genreParam) : null);
+  const [sortBy, setSortBy] = useState('popularity.desc');
+
+  const genres = mediaType === 'tv' ? TV_GENRES : MOVIE_GENRES;
+  const { movies, isLoading, hasMore, fetchMore } = useDiscoverMovies({ sortBy, genreId: selectedGenre || undefined });
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('type', mediaType);
+    selectedGenre ? url.searchParams.set('genre', selectedGenre.toString()) : url.searchParams.delete('genre');
+    window.history.replaceState({}, '', url.toString());
+  }, [mediaType, selectedGenre]);
+
+  const selectedGenreName = selectedGenre ? genres.find(g => g.id === selectedGenre)?.name : null;
+  const selectedSortName = SORT_OPTIONS.find(s => s.value === sortBy)?.label || 'Most Popular';
+
+  return (
+    <div className="min-h-screen bg-[#141414]">
+      <Navbar />
+      <main className="px-4 md:px-12 pt-8 pb-20">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold text-white">{selectedGenreName || (mediaType === 'tv' ? 'TV Shows' : 'Movies')}</h1>
+            <p className="text-gray-400 mt-1">Browse our collection</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 mb-8">
+          <div className="flex rounded-md overflow-hidden border border-gray-700">
+            <button onClick={() => setMediaType('movie')} className={cn('px-4 py-2 text-sm font-medium', mediaType === 'movie' ? 'bg-white text-black' : 'text-white hover:bg-white/10')}>Movies</button>
+            <button onClick={() => setMediaType('tv')} className={cn('px-4 py-2 text-sm font-medium', mediaType === 'tv' ? 'bg-white text-black' : 'text-white hover:bg-white/10')}>TV Shows</button>
+          </div>
+
+          <div className="relative group">
+            <button className="flex items-center gap-2 px-4 py-2 bg-[#333] rounded hover:bg-[#444]">
+              <span className="text-sm">{selectedGenreName || 'All Genres'}</span>
+              <ChevronDown className="w-4 h-4" />
+            </button>
+            <div className="absolute top-full left-0 mt-2 w-56 max-h-80 overflow-y-auto bg-[#1a1a1a] border border-gray-700 rounded-md z-20 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+              <button onClick={() => setSelectedGenre(null)} className={cn('w-full px-4 py-2 text-left text-sm hover:bg-white/10', !selectedGenre && 'text-[#E50914]')}>All Genres</button>
+              {genres.map((genre) => (
+                <button key={genre.id} onClick={() => setSelectedGenre(genre.id)} className={cn('w-full px-4 py-2 text-left text-sm hover:bg-white/10', selectedGenre === genre.id && 'text-[#E50914]')}>{genre.name}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative group">
+            <button className="flex items-center gap-2 px-4 py-2 bg-[#333] rounded hover:bg-[#444]">
+              <span className="text-sm">Sort: {selectedSortName}</span>
+              <ChevronDown className="w-4 h-4" />
+            </button>
+            <div className="absolute top-full left-0 mt-2 w-48 bg-[#1a1a1a] border border-gray-700 rounded-md z-20 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+              {SORT_OPTIONS.map((option) => (
+                <button key={option.value} onClick={() => setSortBy(option.value)} className={cn('w-full px-4 py-2 text-left text-sm hover:bg-white/10', sortBy === option.value && 'text-[#E50914]')}>{option.label}</button>
+              ))}
+            </div>
+          </div>
+
+          {(selectedGenre || sortBy !== 'popularity.desc') && (
+            <button onClick={() => { setSelectedGenre(null); setSortBy('popularity.desc'); }} className="flex items-center gap-1 px-3 py-2 text-sm text-gray-400 hover:text-white"><X className="w-4 h-4" /> Clear</button>
+          )}
+        </div>
+
+        <MovieGrid items={movies as MediaItem[]} isLoading={isLoading} hasMore={hasMore} onLoadMore={fetchMore} columns={6} />
+      </main>
+      <Footer />
+      <MovieModal />
+    </div>
+  );
+}
+
+=====================================
+FILE: app/error.tsx
+=====================================
+
+// ============================================================
+// GLOBAL ERROR BOUNDARY
+// ============================================================
+
+'use client';
+
+import { useEffect } from 'react';
+import Link from 'next/link';
+import { RefreshCw, Home, AlertTriangle } from 'lucide-react';
+
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    console.error('Application Error:', error);
+  }, [error]);
+
+  return (
+    <div className="min-h-screen bg-[#141414] flex items-center justify-center px-4">
+      <div className="text-center max-w-md">
+        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-red-600/20 flex items-center justify-center">
+          <AlertTriangle className="w-10 h-10 text-red-500" />
+        </div>
+        <h1 className="text-3xl font-bold text-white mb-2">Something went wrong!</h1>
+        <p className="text-gray-400 mb-8">We're having trouble loading this page. Please try again or go back home.</p>
+        <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <button onClick={() => reset()} className="flex items-center justify-center gap-2 bg-[#E50914] hover:bg-[#f6121d] text-white font-semibold px-6 py-3 rounded transition-colors">
+            <RefreshCw className="w-5 h-5" /> Try Again
+          </button>
+          <Link href="/" className="flex items-center justify-center gap-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold px-6 py-3 rounded transition-colors">
+            <Home className="w-5 h-5" /> Go Home
+          </Link>
+        </div>
+        {error.digest && (
+          <div className="mt-8 p-4 bg-[#333] rounded-lg inline-block">
+            <p className="text-gray-500 text-sm">Error ID: <span className="text-white font-mono">{error.digest}</span></p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+=====================================
+FILE: app/globals.css
+=====================================
+
+
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   NETFLIX THEME VARIABLES
+   ============================================================ */
+:root {
+  --netflix-red: #E50914;
+  --netflix-red-hover: #f40612;
+  --netflix-black: #141414;
+  --netflix-dark: #181818;
+  --netflix-gray: #808080;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.129 0.042 264.695);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.129 0.042 264.695);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.129 0.042 264.695);
+  --primary: oklch(0.208 0.042 265.755);
+  --primary-foreground: oklch(0.984 0.003 247.858);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.208 0.042 265.755);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.554 0.046 257.417);
+  --accent: oklch(0.968 0.007 247.896);
+  --accent-foreground: oklch(0.208 0.042 265.755);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.929 0.013 255.508);
+  --input: oklch(0.929 0.013 255.508);
+  --ring: oklch(0.704 0.04 256.788);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.984 0.003 247.858);
+  --sidebar-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-primary: oklch(0.208 0.042 265.755);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.968 0.007 247.896);
+  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
+  --sidebar-border: oklch(0.929 0.013 255.508);
+  --sidebar-ring: oklch(0.704 0.04 256.788);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--netflix-black);
+  color: white;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   CUSTOM SCROLLBAR
+   ============================================================ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================
+   NETFLIX BUTTONS
+   ============================================================ */
+.btn-netflix {
+  @apply bg-[#E50914] hover:bg-[#f40612] text-white font-semibold px-6 py-2 rounded transition-colors;
+}
+
+.btn-netflix-outline {
+  @apply border-2 border-white/70 hover:border-white bg-black/30 hover:bg-black/50 text-white font-semibold px-6 py-2 rounded transition-all;
+}
+
+.btn-netflix-icon {
+  @apply w-10 h-10 rounded-full border-2 border-white/70 hover:border-white bg-black/50 hover:bg-black/70 flex items-center justify-center transition-all;
+}
+
+/* ============================================================
+   GRADIENT OVERLAYS
+   ============================================================ */
+.gradient-to-t {
+  background: linear-gradient(to top, rgba(20, 20, 20, 1) 0%, rgba(20, 20, 20, 0) 100%);
+}
+
+.gradient-to-r {
+  background: linear-gradient(to right, rgba(20, 20, 20, 1) 0%, rgba(20, 20, 20, 0) 50%);
+}
+
+.gradient-to-b {
+  background: linear-gradient(to bottom, rgba(20, 20, 20, 0.9) 0%, rgba(20, 20, 20, 0) 100%);
+}
+
+.hero-gradient {
+  background: linear-gradient(
+    to right,
+    rgba(20, 20, 20, 1) 0%,
+    rgba(20, 20, 20, 0.7) 30%,
+    rgba(20, 20, 20, 0.4) 50%,
+    transparent 100%
+  );
+}
+
+.hero-gradient-bottom {
+  background: linear-gradient(
+    to top,
+    rgba(20, 20, 20, 1) 0%,
+    rgba(20, 20, 20, 0.7) 30%,
+    transparent 100%
+  );
+}
+
+/* ============================================================
+   SKELETON ANIMATION
+   ============================================================ */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s ease-out;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+
+/* ============================================================
+   LINE CLAMP
+   ============================================================ */
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+.dark {
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.929 0.013 255.508);
+  --primary-foreground: oklch(0.208 0.042 265.755);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-foreground: oklch(0.984 0.003 247.858);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.551 0.027 264.364);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+=====================================
+FILE: app/layout.tsx
+=====================================
+
+// ============================================================
+// ROOT LAYOUT
+// ============================================================
+
+import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
+import './globals.css';
+
+const inter = Inter({ subsets: ['latin'] });
+
+export const metadata: Metadata = {
+  title: 'Netflix Clone | Watch Movies & TV Shows',
+  description: 'Watch unlimited movies and TV shows online. Stream anywhere, anytime.',
+  keywords: ['movies', 'tv shows', 'streaming', 'netflix', 'watch online'],
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className="dark">
+      <body className={`${inter.className} bg-[#141414] text-white antialiased`}>
+        {children}
+      </body>
+    </html>
+  );
+}
+
+=====================================
+FILE: app/loading.tsx
+=====================================
+
+// ============================================================
+// GLOBAL LOADING STATE
+// ============================================================
+
+export default function Loading() {
+  return (
+    <div className="min-h-screen bg-[#141414] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <div className="relative w-16 h-16">
+          <div className="absolute inset-0 border-4 border-[#E50914]/30 rounded-full" />
+          <div className="absolute inset-0 border-4 border-transparent border-t-[#E50914] rounded-full animate-spin" />
+        </div>
+        <p className="text-gray-400 text-sm">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
+=====================================
+FILE: app/movie/[id]/page.tsx
+=====================================
+
+// ============================================================
+// MOVIE DETAIL PAGE
+// ============================================================
+
+'use client';
+
+import React, { use } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { Play, Plus, Check, ThumbsUp, Share2, ChevronLeft, Star, Clock, Calendar, DollarSign, Globe } from 'lucide-react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
+import { CategoryRow } from '@/components/home/CategoryRow';
+import { VideoThumbnail } from '@/components/movie/VideoPlayer';
+import { DetailSkeleton } from '@/components/common/Skeleton';
+import { MatchPercentage } from '@/components/common/Rating';
+import { cn, getBackdropUrl, getPosterUrl, getProfileUrl, formatRuntime, formatCurrency, formatNumber, getGenreNames } from '@/lib/utils';
+import { useMovieDetail } from '@/hooks/useMovies';
+import { useNetflixStore } from '@/stores/netflixStore';
+import type { MediaItem } from '@/types/movie';
+
+export default function MovieDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const movieId = parseInt(id);
+  const { movie, isLoading, error } = useMovieDetail(movieId);
+  const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useNetflixStore();
+
+  const inWatchlist = movie ? isInWatchlist(movie.id) : false;
+
+  const handleWatchlistToggle = () => {
+    if (!movie) return;
+    const item: MediaItem = { ...movie, media_type: 'movie', name: movie.title, first_air_date: '', original_name: movie.title, origin_country: [] } as MediaItem;
+    inWatchlist ? removeFromWatchlist(movie.id) : addToWatchlist(item);
+  };
+
+  if (isLoading) return <DetailSkeleton />;
+  if (error || !movie) return <div className="min-h-screen bg-[#141414] flex items-center justify-center"><p className="text-white text-xl">Movie not found</p></div>;
+
+  const trailer = movie.videos?.results?.find(v => v.type === 'Trailer' && v.site === 'YouTube');
+  const director = movie.credits?.crew?.find(c => c.job === 'Director');
+  const writers = movie.credits?.crew?.filter(c => c.department === 'Writing').slice(0, 3);
+  const cast = movie.credits?.cast?.slice(0, 12);
+
+  return (
+    <div className="min-h-screen bg-[#141414]">
+      <Navbar />
+
+      {/* Hero Backdrop */}
+      <div className="relative h-[70vh] md:h-[80vh]">
+        <Image src={getBackdropUrl(movie.backdrop_path, 'original')} alt={movie.title} fill priority className="object-cover object-top" sizes="100vw" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-transparent to-transparent" />
+
+        {/* Back Button */}
+        <Link href="/" className="absolute top-20 left-4 md:left-12 z-10 flex items-center gap-2 text-white/80 hover:text-white transition-colors">
+          <ChevronLeft className="w-6 h-6" /> Back
+        </Link>
+      </div>
+
+      {/* Content */}
+      <div className="relative -mt-[40vh] px-4 md:px-12 pb-20">
+        <div className="flex flex-col md:flex-row gap-8">
+          {/* Poster */}
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="flex-shrink-0 hidden md:block">
+            <div className="relative w-72 aspect-[2/3] rounded-lg overflow-hidden shadow-2xl">
+              <Image src={getPosterUrl(movie.poster_path, 'large')} alt={movie.title} fill className="object-cover" sizes="288px" />
+            </div>
+          </motion.div>
+
+          {/* Info */}
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="flex-1">
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-4">{movie.title}</h1>
+
+            {movie.tagline && <p className="text-lg text-gray-400 italic mb-4">"{movie.tagline}"</p>}
+
+            <div className="flex flex-wrap items-center gap-4 mb-6">
+              <MatchPercentage rating={movie.vote_average} className="text-lg" />
+              <span className="text-gray-400">{new Date(movie.release_date).getFullYear()}</span>
+              <span className="text-gray-400">{formatRuntime(movie.runtime)}</span>
+              <span className="px-2 py-0.5 border border-gray-500 text-sm text-gray-400 rounded">HD</span>
+              {movie.adult && <span className="px-2 py-0.5 bg-red-600 text-white text-sm rounded">18+</span>}
+            </div>
+
+            {/* Genres */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              {movie.genres?.map(genre => (
+                <Link key={genre.id} href={`/browse?genre=${genre.id}`} className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-full text-sm text-gray-300 transition-colors">{genre.name}</Link>
+              ))}
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap items-center gap-3 mb-8">
+              <button className="flex items-center gap-2 bg-white hover:bg-white/90 text-black font-semibold px-8 py-3 rounded transition-colors">
+                <Play className="w-6 h-6 fill-black" /> Play
+              </button>
+              <button onClick={handleWatchlistToggle} className="flex items-center gap-2 bg-gray-500/50 hover:bg-gray-500/70 text-white font-semibold px-6 py-3 rounded transition-colors">
+                {inWatchlist ? <><Check className="w-5 h-5" /> In My List</> : <><Plus className="w-5 h-5" /> My List</>}
+              </button>
+              <button className="w-12 h-12 rounded-full border-2 border-white/50 flex items-center justify-center hover:border-white transition-colors">
+                <ThumbsUp className="w-5 h-5" />
+              </button>
+              <button className="w-12 h-12 rounded-full border-2 border-white/50 flex items-center justify-center hover:border-white transition-colors">
+                <Share2 className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Overview */}
+            <p className="text-lg text-gray-300 leading-relaxed mb-8 max-w-3xl">{movie.overview}</p>
+
+            {/* Meta Info */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+              {director && <div><p className="text-gray-500 text-sm mb-1">Director</p><p className="text-white">{director.name}</p></div>}
+              {writers && writers.length > 0 && <div><p className="text-gray-500 text-sm mb-1">Writers</p><p className="text-white">{writers.map(w => w.name).join(', ')}</p></div>}
+              {movie.budget > 0 && <div><p className="text-gray-500 text-sm mb-1">Budget</p><p className="text-white">{formatCurrency(movie.budget)}</p></div>}
+              {movie.revenue > 0 && <div><p className="text-gray-500 text-sm mb-1">Revenue</p><p className="text-white">{formatCurrency(movie.revenue)}</p></div>}
+            </div>
+
+            {/* Stats */}
+            <div className="flex flex-wrap gap-6 text-sm text-gray-400">
+              <span className="flex items-center gap-2"><Star className="w-4 h-4 text-yellow-500" /> {movie.vote_average.toFixed(1)} ({formatNumber(movie.vote_count)} votes)</span>
+              <span className="flex items-center gap-2"><Globe className="w-4 h-4" /> {movie.original_language.toUpperCase()}</span>
+              <span className="flex items-center gap-2"><Calendar className="w-4 h-4" /> {new Date(movie.release_date).toLocaleDateString()}</span>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Trailer */}
+        {trailer && (
+          <section className="mt-12">
+            <h2 className="text-2xl font-semibold text-white mb-4">Trailer</h2>
+            <div className="max-w-3xl"><VideoThumbnail videoKey={trailer.key} title={trailer.name} className="w-full rounded-lg overflow-hidden" /></div>
+          </section>
+        )}
+
+        {/* Cast */}
+        {cast && cast.length > 0 && (
+          <section className="mt-12">
+            <h2 className="text-2xl font-semibold text-white mb-4">Cast</h2>
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+              {cast.map(person => (
+                <div key={person.id} className="text-center">
+                  <div className="relative aspect-square rounded-full overflow-hidden bg-zinc-800 mb-2 mx-auto w-20 h-20">
+                    <Image src={getProfileUrl(person.profile_path)} alt={person.name} fill className="object-cover" sizes="80px" />
+                  </div>
+                  <p className="text-sm text-white font-medium line-clamp-1">{person.name}</p>
+                  <p className="text-xs text-gray-500 line-clamp-1">{person.character}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Similar Movies */}
+        {movie.similar?.results && movie.similar.results.length > 0 && (
+          <section className="mt-12 -mx-4 md:-mx-12">
+            <CategoryRow title="More Like This" items={movie.similar.results as MediaItem[]} />
+          </section>
+        )}
+
+        {/* Recommendations */}
+        {movie.recommendations?.results && movie.recommendations.results.length > 0 && (
+          <section className="-mx-4 md:-mx-12">
+            <CategoryRow title="Recommended For You" items={movie.recommendations.results as MediaItem[]} />
+          </section>
+        )}
+      </div>
+
+      <Footer />
+    </div>
+  );
+}
+
+=====================================
+FILE: app/my-list/page.tsx
+=====================================
+
+// ============================================================
+// MY LIST PAGE (WATCHLIST)
+// ============================================================
+
+'use client';
+
+import React, { useState } from 'react';
+import Image from 'next/image';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Trash2, Play, LayoutGrid, List, Star, Clock } from 'lucide-react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
+import { MovieModal } from '@/components/movie/MovieModal';
+import { cn, getPosterUrl, formatRating } from '@/lib/utils';
+import { useNetflixStore } from '@/stores/netflixStore';
+import type { WatchlistItem, MediaItem } from '@/types/movie';
+
+export default function MyListPage() {
+  const { watchlist, removeFromWatchlist, openModal, history, clearHistory, removeFromHistory } = useNetflixStore();
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [activeTab, setActiveTab] = useState<'watchlist' | 'history'>('watchlist');
+
+  const openItemModal = (item: WatchlistItem) => {
+    openModal({ id: item.id, media_type: item.media_type, title: item.title, name: item.title, poster_path: item.poster_path, backdrop_path: item.backdrop_path, vote_average: item.vote_average, vote_count: 0, popularity: 0, overview: '', genre_ids: [], original_language: 'en', adult: false, release_date: '', first_air_date: '', original_title: item.title, original_name: item.title, video: false, origin_country: [] } as MediaItem);
+  };
+
+  const formatDate = (ts: number) => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const items = activeTab === 'watchlist' ? watchlist : history;
+
+  return (
+    <div className="min-h-screen bg-[#141414]">
+      <Navbar />
+      <main className="px-4 md:px-12 pt-8 pb-20">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div><h1 className="text-3xl md:text-4xl font-bold text-white">My List</h1><p className="text-gray-400 mt-1">{watchlist.length} titles saved</p></div>
+          <div className="flex items-center gap-4">
+            <div className="flex rounded-md overflow-hidden border border-gray-700">
+              <button onClick={() => setActiveTab('watchlist')} className={cn('px-4 py-2 text-sm font-medium', activeTab === 'watchlist' ? 'bg-white text-black' : 'text-white hover:bg-white/10')}>Watchlist</button>
+              <button onClick={() => setActiveTab('history')} className={cn('px-4 py-2 text-sm font-medium', activeTab === 'history' ? 'bg-white text-black' : 'text-white hover:bg-white/10')}>History</button>
+            </div>
+            <div className="flex border border-gray-700 rounded-md overflow-hidden">
+              <button onClick={() => setViewMode('grid')} className={cn('p-2', viewMode === 'grid' ? 'bg-white text-black' : 'text-white hover:bg-white/10')}><LayoutGrid className="w-5 h-5" /></button>
+              <button onClick={() => setViewMode('list')} className={cn('p-2', viewMode === 'list' ? 'bg-white text-black' : 'text-white hover:bg-white/10')}><List className="w-5 h-5" /></button>
+            </div>
+            {activeTab === 'history' && history.length > 0 && <button onClick={clearHistory} className="px-3 py-2 text-sm text-red-500 hover:text-red-400">Clear History</button>}
+          </div>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="text-center py-20">
+            <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-[#333] flex items-center justify-center"><Clock className="w-12 h-12 text-gray-500" /></div>
+            <h2 className="text-2xl font-semibold text-white mb-2">{activeTab === 'watchlist' ? 'Your list is empty' : 'No watch history'}</h2>
+            <p className="text-gray-400">{activeTab === 'watchlist' ? 'Add movies and shows to watch later' : 'Start watching to build your history'}</p>
+          </div>
+        ) : viewMode === 'grid' ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            <AnimatePresence>
+              {items.map((item, i) => (
+                <motion.div key={item.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ delay: i * 0.03 }} className="relative group">
+                  <div onClick={() => openItemModal(item as WatchlistItem)} className="cursor-pointer">
+                    <div className="relative aspect-[2/3] rounded-md overflow-hidden bg-zinc-900">
+                      <Image src={getPosterUrl(item.poster_path)} alt={item.title} fill className="object-cover" sizes="200px" />
+                      {'progress' in item && item.progress > 0 && <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-700"><div className="h-full bg-red-600" style={{ width: `${item.progress}%` }} /></div>}
+                    </div>
+                    <h3 className="text-sm font-medium text-white mt-2 line-clamp-1">{item.title}</h3>
+                    <div className="flex items-center gap-2 text-xs text-gray-400 mt-1"><Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />{formatRating(item.vote_average)}</div>
+                  </div>
+                  <button onClick={() => activeTab === 'watchlist' ? removeFromWatchlist(item.id) : removeFromHistory(item.id)} className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white opacity-0 group-hover:opacity-100 hover:bg-red-600 transition-all"><Trash2 className="w-4 h-4" /></button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <AnimatePresence>
+              {items.map((item, i) => (
+                <motion.div key={item.id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ delay: i * 0.03 }} className="flex items-center gap-4 p-3 bg-[#1a1a1a] rounded-lg group hover:bg-[#222]">
+                  <div className="relative w-16 h-24 flex-shrink-0 rounded overflow-hidden bg-zinc-900"><Image src={getPosterUrl(item.poster_path, 'small')} alt={item.title} fill className="object-cover" sizes="64px" /></div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-medium text-white">{item.title}</h3>
+                    <div className="flex items-center gap-3 text-sm text-gray-400 mt-1">
+                      <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-500 fill-yellow-500" /> {formatRating(item.vote_average)}</span>
+                      <span className="uppercase text-xs px-1.5 py-0.5 bg-gray-700 rounded">{item.media_type}</span>
+                      <span>{formatDate('addedAt' in item ? item.addedAt : item.lastWatched)}</span>
+                    </div>
+                    {'progress' in item && item.progress > 0 && <div className="mt-2 h-1 w-32 bg-gray-700 rounded-full"><div className="h-full bg-red-600 rounded-full" style={{ width: `${item.progress}%` }} /></div>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button className="p-2 rounded-full bg-white text-black hover:bg-white/90"><Play className="w-5 h-5 fill-black" /></button>
+                    <button onClick={() => activeTab === 'watchlist' ? removeFromWatchlist(item.id) : removeFromHistory(item.id)} className="p-2 rounded-full bg-white/10 text-white opacity-0 group-hover:opacity-100 hover:bg-red-600 transition-all"><Trash2 className="w-5 h-5" /></button>
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </main>
+      <Footer />
+      <MovieModal />
+    </div>
+  );
+}
+
+=====================================
+FILE: app/not-found.tsx
+=====================================
+
+// ============================================================
+// 404 NOT FOUND PAGE
+// ============================================================
+
+import Link from 'next/link';
+import { Home, Search, ArrowLeft } from 'lucide-react';
+
+export default function NotFound() {
+  return (
+    <div className="min-h-screen bg-[#141414] flex items-center justify-center px-4">
+      <div className="text-center max-w-md">
+        <h1 className="text-[120px] md:text-[180px] font-bold text-[#E50914] leading-none">404</h1>
+        <h2 className="text-2xl md:text-3xl font-semibold text-white mt-4 mb-2">Lost your way?</h2>
+        <p className="text-gray-400 mb-8">Sorry, we can't find that page. You'll find lots to explore on the home page.</p>
+        <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <Link href="/" className="flex items-center justify-center gap-2 bg-white hover:bg-white/90 text-black font-semibold px-6 py-3 rounded transition-colors">
+            <Home className="w-5 h-5" /> Netflix Home
+          </Link>
+          <Link href="/search" className="flex items-center justify-center gap-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold px-6 py-3 rounded transition-colors">
+            <Search className="w-5 h-5" /> Search
+          </Link>
+        </div>
+        <div className="mt-8 p-4 bg-[#333] rounded-lg inline-block">
+          <p className="text-gray-500 text-sm">Error Code: <span className="text-white">NSES-404</span></p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+=====================================
+FILE: app/page.tsx
+=====================================
+
+// ============================================================
+// HOME PAGE
+// ============================================================
+
+'use client';
+
+import React from 'react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
+import { Hero } from '@/components/home/Hero';
+import { CategoryRow } from '@/components/home/CategoryRow';
+import { MovieModal } from '@/components/movie/MovieModal';
+import { HeroSkeleton } from '@/components/common/Skeleton';
+import { useTrending } from '@/hooks/useSearch';
+import { useNetflixOriginals, useTopRatedTVShows } from '@/hooks/useTVShows';
+import { useTopRatedMovies, usePopularMovies, useMoviesByGenre } from '@/hooks/useMovies';
+import type { MediaItem } from '@/types/movie';
+
+export default function HomePage() {
+  const { items: trendingItems, isLoading: trendingLoading } = useTrending('week');
+  const { shows: netflixOriginals, isLoading: originalsLoading } = useNetflixOriginals();
+  const { movies: topRatedMovies, isLoading: topRatedLoading } = useTopRatedMovies();
+  const { movies: popularMovies, isLoading: popularLoading } = usePopularMovies();
+  const { shows: topRatedTV, isLoading: topTVLoading } = useTopRatedTVShows();
+  const { movies: actionMovies, isLoading: actionLoading } = useMoviesByGenre(28);
+  const { movies: comedyMovies, isLoading: comedyLoading } = useMoviesByGenre(35);
+  const { movies: horrorMovies, isLoading: horrorLoading } = useMoviesByGenre(27);
+  const { movies: romanceMovies, isLoading: romanceLoading } = useMoviesByGenre(10749);
+  const { movies: documentaries, isLoading: docsLoading } = useMoviesByGenre(99);
+
+  const heroItems = trendingItems.slice(0, 5) as MediaItem[];
+
+  return (
+    <div className="min-h-screen bg-[#141414]">
+      <Navbar />
+      {trendingLoading ? <HeroSkeleton /> : <Hero items={heroItems} />}
+
+      <div className="relative z-10 -mt-32 pb-20">
+        <CategoryRow title="Trending Now" items={trendingItems as MediaItem[]} isLoading={trendingLoading} />
+        <CategoryRow title="Netflix Originals" items={netflixOriginals as MediaItem[]} isLoading={originalsLoading} variant="large" />
+        <CategoryRow title="Top 10 Movies Today" items={topRatedMovies as MediaItem[]} isLoading={topRatedLoading} variant="top10" />
+        <CategoryRow title="Popular on Netflix" items={popularMovies as MediaItem[]} isLoading={popularLoading} />
+        <CategoryRow title="Action Movies" items={actionMovies as MediaItem[]} isLoading={actionLoading} />
+        <CategoryRow title="Comedy Movies" items={comedyMovies as MediaItem[]} isLoading={comedyLoading} />
+        <CategoryRow title="Horror Movies" items={horrorMovies as MediaItem[]} isLoading={horrorLoading} />
+        <CategoryRow title="Romance Movies" items={romanceMovies as MediaItem[]} isLoading={romanceLoading} />
+        <CategoryRow title="Top Rated TV Shows" items={topRatedTV as MediaItem[]} isLoading={topTVLoading} />
+        <CategoryRow title="Documentaries" items={documentaries as MediaItem[]} isLoading={docsLoading} />
+      </div>
+
+      <Footer />
+      <MovieModal />
+    </div>
+  );
+}
+
+=====================================
+FILE: app/search/page.tsx
+=====================================
+
+// ============================================================
+// SEARCH PAGE
+// ============================================================
+
+'use client';
+
+import React, { useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Search as SearchIcon, X, Clock, TrendingUp } from 'lucide-react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
+import { MovieGrid } from '@/components/movie/MovieGrid';
+import { MovieCard } from '@/components/movie/MovieCard';
+import { MovieModal } from '@/components/movie/MovieModal';
+import { MovieGridSkeleton } from '@/components/common/Skeleton';
+import { useSearch, useTrending } from '@/hooks/useSearch';
+import { useNetflixStore } from '@/stores/netflixStore';
+import type { MediaItem } from '@/types/movie';
+
+export default function SearchPage() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
+  const { query, setQuery, results, isLoading, hasMore, fetchMore, totalResults } = useSearch();
+  const { items: trendingItems, isLoading: trendingLoading } = useTrending('day');
+  const { recentSearches, removeRecentSearch, clearRecentSearches } = useNetflixStore();
+
+  useEffect(() => { if (initialQuery) setQuery(initialQuery); }, [initialQuery, setQuery]);
+  useEffect(() => { if (query) { const url = new URL(window.location.href); url.searchParams.set('q', query); window.history.replaceState({}, '', url.toString()); } }, [query]);
+
+  return (
+    <div className="min-h-screen bg-[#141414]">
+      <Navbar />
+      <main className="px-4 md:px-12 pt-8 pb-20">
+        <div className="max-w-2xl mx-auto mb-12">
+          <div className="relative">
+            <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400" />
+            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search for movies, TV shows..." className="w-full pl-14 pr-12 py-4 bg-[#333] border border-gray-700 rounded-lg text-white text-lg placeholder:text-gray-500 focus:outline-none focus:border-white" autoFocus />
+            {query && <button onClick={() => setQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 p-1 hover:bg-white/10 rounded"><X className="w-5 h-5 text-gray-400" /></button>}
+          </div>
+        </div>
+
+        {!query && (
+          <div className="space-y-12">
+            {recentSearches.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold text-white flex items-center gap-2"><Clock className="w-5 h-5 text-gray-400" /> Recent Searches</h2>
+                  <button onClick={clearRecentSearches} className="text-sm text-gray-400 hover:text-white">Clear All</button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {recentSearches.map((s) => (
+                    <button key={s} onClick={() => setQuery(s)} className="group flex items-center gap-2 px-4 py-2 bg-[#333] rounded-full hover:bg-[#444]">
+                      <span className="text-sm text-gray-300">{s}</span>
+                      <X onClick={(e) => { e.stopPropagation(); removeRecentSearch(s); }} className="w-4 h-4 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+            <section>
+              <h2 className="text-xl font-semibold text-white flex items-center gap-2 mb-4"><TrendingUp className="w-5 h-5 text-[#E50914]" /> Trending Today</h2>
+              {trendingLoading ? <MovieGridSkeleton count={10} /> : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {trendingItems.slice(0, 10).map((item, i) => <motion.div key={item.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}><MovieCard item={item as MediaItem} /></motion.div>)}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {query && (
+          <div>
+            <div className="mb-6">
+              {isLoading && results.length === 0 ? <div className="h-8 w-64 bg-white/10 rounded skeleton" /> : results.length > 0 ? <h2 className="text-xl text-gray-300">Found <span className="text-white font-semibold">{totalResults.toLocaleString()}</span> results for "{query}"</h2> : <div className="text-center py-12"><h2 className="text-2xl font-semibold text-white mb-2">No results found</h2><p className="text-gray-400">Try searching for something else</p></div>}
+            </div>
+            {results.length > 0 && <MovieGrid items={results as MediaItem[]} isLoading={isLoading} hasMore={hasMore} onLoadMore={fetchMore} columns={6} />}
+          </div>
+        )}
+      </main>
+      <Footer />
+      <MovieModal />
+    </div>
+  );
+}
+
+=====================================
+FILE: app/tv/[id]/page.tsx
+=====================================
+
+// ============================================================
+// TV SHOW DETAIL PAGE
+// ============================================================
+
+'use client';
+
+import React, { use, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { Play, Plus, Check, ThumbsUp, Share2, ChevronLeft, ChevronDown, Star, Calendar, Tv } from 'lucide-react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
+import { CategoryRow } from '@/components/home/CategoryRow';
+import { DetailSkeleton } from '@/components/common/Skeleton';
+import { MatchPercentage } from '@/components/common/Rating';
+import { cn, getBackdropUrl, getPosterUrl, getProfileUrl, formatNumber } from '@/lib/utils';
+import { useTVShowDetail } from '@/hooks/useTVShows';
+import { useNetflixStore } from '@/stores/netflixStore';
+import type { MediaItem } from '@/types/movie';
+
+export default function TVShowDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const showId = parseInt(id);
+  const { show, isLoading, error } = useTVShowDetail(showId);
+  const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useNetflixStore();
+  const [selectedSeason, setSelectedSeason] = useState(1);
+
+  const inWatchlist = show ? isInWatchlist(show.id) : false;
+
+  const handleWatchlistToggle = () => {
+    if (!show) return;
+    const item: MediaItem = { ...show, media_type: 'tv', title: show.name, release_date: show.first_air_date, original_title: show.name } as MediaItem;
+    inWatchlist ? removeFromWatchlist(show.id) : addToWatchlist(item);
+  };
+
+  if (isLoading) return <DetailSkeleton />;
+  if (error || !show) return <div className="min-h-screen bg-[#141414] flex items-center justify-center"><p className="text-white text-xl">TV Show not found</p></div>;
+
+  const cast = show.credits?.cast?.slice(0, 12);
+  const creators = show.created_by?.slice(0, 3);
+
+  return (
+    <div className="min-h-screen bg-[#141414]">
+      <Navbar />
+
+      {/* Hero */}
+      <div className="relative h-[70vh] md:h-[80vh]">
+        <Image src={getBackdropUrl(show.backdrop_path, 'original')} alt={show.name} fill priority className="object-cover object-top" sizes="100vw" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-transparent to-transparent" />
+        <Link href="/" className="absolute top-20 left-4 md:left-12 z-10 flex items-center gap-2 text-white/80 hover:text-white"><ChevronLeft className="w-6 h-6" /> Back</Link>
+      </div>
+
+      {/* Content */}
+      <div className="relative -mt-[40vh] px-4 md:px-12 pb-20">
+        <div className="flex flex-col md:flex-row gap-8">
+          {/* Poster */}
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="flex-shrink-0 hidden md:block">
+            <div className="relative w-72 aspect-[2/3] rounded-lg overflow-hidden shadow-2xl">
+              <Image src={getPosterUrl(show.poster_path, 'large')} alt={show.name} fill className="object-cover" sizes="288px" />
+            </div>
+          </motion.div>
+
+          {/* Info */}
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="flex-1">
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-4">{show.name}</h1>
+            {show.tagline && <p className="text-lg text-gray-400 italic mb-4">"{show.tagline}"</p>}
+
+            <div className="flex flex-wrap items-center gap-4 mb-6">
+              <MatchPercentage rating={show.vote_average} className="text-lg" />
+              <span className="text-gray-400">{new Date(show.first_air_date).getFullYear()}</span>
+              <span className="text-gray-400">{show.number_of_seasons} Season{show.number_of_seasons > 1 ? 's' : ''}</span>
+              <span className="text-gray-400">{show.number_of_episodes} Episodes</span>
+              <span className="px-2 py-0.5 border border-gray-500 text-sm text-gray-400 rounded">HD</span>
+            </div>
+
+            {/* Genres */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              {show.genres?.map(genre => (
+                <Link key={genre.id} href={`/browse?type=tv&genre=${genre.id}`} className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-full text-sm text-gray-300 transition-colors">{genre.name}</Link>
+              ))}
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap items-center gap-3 mb-8">
+              <button className="flex items-center gap-2 bg-white hover:bg-white/90 text-black font-semibold px-8 py-3 rounded"><Play className="w-6 h-6 fill-black" /> Play</button>
+              <button onClick={handleWatchlistToggle} className="flex items-center gap-2 bg-gray-500/50 hover:bg-gray-500/70 text-white font-semibold px-6 py-3 rounded">
+                {inWatchlist ? <><Check className="w-5 h-5" /> In My List</> : <><Plus className="w-5 h-5" /> My List</>}
+              </button>
+              <button className="w-12 h-12 rounded-full border-2 border-white/50 flex items-center justify-center hover:border-white"><ThumbsUp className="w-5 h-5" /></button>
+              <button className="w-12 h-12 rounded-full border-2 border-white/50 flex items-center justify-center hover:border-white"><Share2 className="w-5 h-5" /></button>
+            </div>
+
+            <p className="text-lg text-gray-300 leading-relaxed mb-8 max-w-3xl">{show.overview}</p>
+
+            {/* Meta */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+              {creators && creators.length > 0 && <div><p className="text-gray-500 text-sm mb-1">Created By</p><p className="text-white">{creators.map(c => c.name).join(', ')}</p></div>}
+              {show.networks && show.networks.length > 0 && <div><p className="text-gray-500 text-sm mb-1">Network</p><p className="text-white">{show.networks.map(n => n.name).join(', ')}</p></div>}
+              <div><p className="text-gray-500 text-sm mb-1">Status</p><p className="text-white">{show.status}</p></div>
+              <div><p className="text-gray-500 text-sm mb-1">Type</p><p className="text-white">{show.type}</p></div>
+            </div>
+
+            <div className="flex flex-wrap gap-6 text-sm text-gray-400">
+              <span className="flex items-center gap-2"><Star className="w-4 h-4 text-yellow-500" /> {show.vote_average.toFixed(1)} ({formatNumber(show.vote_count)} votes)</span>
+              <span className="flex items-center gap-2"><Calendar className="w-4 h-4" /> {new Date(show.first_air_date).toLocaleDateString()}</span>
+              <span className="flex items-center gap-2"><Tv className="w-4 h-4" /> {show.episode_run_time?.[0] || '~45'} min/ep</span>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Seasons */}
+        {show.seasons && show.seasons.length > 0 && (
+          <section className="mt-12">
+            <div className="flex items-center gap-4 mb-4">
+              <h2 className="text-2xl font-semibold text-white">Episodes</h2>
+              <div className="relative group">
+                <button className="flex items-center gap-2 px-4 py-2 bg-[#333] rounded hover:bg-[#444]">
+                  Season {selectedSeason} <ChevronDown className="w-4 h-4" />
+                </button>
+                <div className="absolute top-full left-0 mt-2 w-48 max-h-60 overflow-y-auto bg-[#1a1a1a] border border-gray-700 rounded-md z-20 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+                  {show.seasons.filter(s => s.season_number > 0).map(season => (
+                    <button key={season.id} onClick={() => setSelectedSeason(season.season_number)} className={cn('w-full px-4 py-2 text-left text-sm hover:bg-white/10', selectedSeason === season.season_number && 'text-[#E50914]')}>
+                      Season {season.season_number} ({season.episode_count} eps)
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4">
+              {show.seasons.find(s => s.season_number === selectedSeason) && (
+                <div className="bg-[#1a1a1a] rounded-lg p-4">
+                  <div className="flex gap-4">
+                    <div className="relative w-32 aspect-[2/3] rounded overflow-hidden bg-zinc-800 flex-shrink-0">
+                      <Image src={getPosterUrl(show.seasons.find(s => s.season_number === selectedSeason)?.poster_path)} alt={`Season ${selectedSeason}`} fill className="object-cover" sizes="128px" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">Season {selectedSeason}</h3>
+                      <p className="text-sm text-gray-400 mt-1">{show.seasons.find(s => s.season_number === selectedSeason)?.episode_count} Episodes</p>
+                      <p className="text-gray-400 mt-2 line-clamp-3">{show.seasons.find(s => s.season_number === selectedSeason)?.overview || 'No overview available.'}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Cast */}
+        {cast && cast.length > 0 && (
+          <section className="mt-12">
+            <h2 className="text-2xl font-semibold text-white mb-4">Cast</h2>
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+              {cast.map(person => (
+                <div key={person.id} className="text-center">
+                  <div className="relative aspect-square rounded-full overflow-hidden bg-zinc-800 mb-2 mx-auto w-20 h-20">
+                    <Image src={getProfileUrl(person.profile_path)} alt={person.name} fill className="object-cover" sizes="80px" />
+                  </div>
+                  <p className="text-sm text-white font-medium line-clamp-1">{person.name}</p>
+                  <p className="text-xs text-gray-500 line-clamp-1">{person.character}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Similar */}
+        {show.similar?.results && show.similar.results.length > 0 && (
+          <section className="mt-12 -mx-4 md:-mx-12"><CategoryRow title="More Like This" items={show.similar.results as MediaItem[]} /></section>
+        )}
+      </div>
+
+      <Footer />
+    </div>
+  );
+}
+
+=====================================
+FILE: components/common/GenreBadge.tsx
+=====================================
+
+// ============================================================
+// GENRE BADGE COMPONENT
+// ============================================================
+
+import React from 'react';
+import Link from 'next/link';
+import { cn } from '@/lib/utils';
+import type { Genre } from '@/types/movie';
+
+interface GenreBadgeProps {
+  genre: Genre;
+  mediaType?: 'movie' | 'tv';
+  variant?: 'default' | 'outline' | 'filled';
+  size?: 'sm' | 'md';
+  clickable?: boolean;
+  className?: string;
+}
+
+export function GenreBadge({ genre, mediaType = 'movie', variant = 'default', size = 'sm', clickable = true, className }: GenreBadgeProps) {
+  const baseClasses = cn(
+    'inline-block rounded transition-colors',
+    size === 'sm' ? 'text-xs px-2 py-0.5' : 'text-sm px-3 py-1',
+    variant === 'default' && 'bg-white/10 text-gray-300 hover:bg-white/20',
+    variant === 'outline' && 'border border-white/30 text-gray-300 hover:border-white/50',
+    variant === 'filled' && 'bg-red-600/80 text-white hover:bg-red-600',
+    className
+  );
+
+  if (clickable) {
+    return <Link href={`/browse?type=${mediaType}&genre=${genre.id}`} className={baseClasses}>{genre.name}</Link>;
+  }
+  return <span className={baseClasses}>{genre.name}</span>;
+}
+
+interface GenreListProps {
+  genreIds: number[];
+  genres: Genre[];
+  mediaType?: 'movie' | 'tv';
+  max?: number;
+  className?: string;
+}
+
+export function GenreList({ genreIds, genres, mediaType = 'movie', max = 3, className }: GenreListProps) {
+  const matched = genreIds.map(id => genres.find(g => g.id === id)).filter(Boolean).slice(0, max) as Genre[];
+  return (
+    <div className={cn('flex flex-wrap gap-1.5', className)}>
+      {matched.map(g => <GenreBadge key={g.id} genre={g} mediaType={mediaType} />)}
+    </div>
+  );
+}
+
+interface GenreTextProps {
+  genreIds: number[];
+  genres: Genre[];
+  separator?: string;
+  className?: string;
+}
+
+export function GenreText({ genreIds, genres, separator = ' • ', className }: GenreTextProps) {
+  const names = genreIds.map(id => genres.find(g => g.id === id)?.name).filter(Boolean);
+  return <span className={cn('text-sm text-gray-400', className)}>{names.join(separator)}</span>;
+}
+
+=====================================
+FILE: components/common/Rating.tsx
+=====================================
+
+// ============================================================
+// RATING COMPONENT
+// ============================================================
+
+'use client';
+
+import React from 'react';
+import { Star, ThumbsUp } from 'lucide-react';
+import { cn, formatRating, getRatingBgColor } from '@/lib/utils';
+
+interface RatingBadgeProps {
+  rating: number;
+  size?: 'sm' | 'md' | 'lg';
+  showIcon?: boolean;
+  className?: string;
+}
+
+export function RatingBadge({ rating, size = 'md', showIcon = true, className }: RatingBadgeProps) {
+  const sizeClasses = { sm: 'text-xs px-1.5 py-0.5', md: 'text-sm px-2 py-1', lg: 'text-base px-3 py-1.5' };
+
+  return (
+    <div className={cn('inline-flex items-center gap-1 rounded font-semibold', getRatingBgColor(rating), sizeClasses[size], className)}>
+      {showIcon && <Star className="w-3 h-3 fill-current" />}
+      <span>{formatRating(rating)}</span>
+    </div>
+  );
+}
+
+interface RatingStarsProps {
+  rating: number;
+  maxStars?: number;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}
+
+export function RatingStars({ rating, maxStars = 5, size = 'md', className }: RatingStarsProps) {
+  const normalized = (rating / 10) * maxStars;
+  const full = Math.floor(normalized);
+  const hasHalf = normalized % 1 >= 0.5;
+  const sizeClasses = { sm: 'w-3 h-3', md: 'w-4 h-4', lg: 'w-5 h-5' };
+
+  return (
+    <div className={cn('flex items-center gap-0.5', className)}>
+      {Array.from({ length: maxStars }).map((_, i) => (
+        <Star key={i} className={cn(sizeClasses[size], i < full ? 'fill-yellow-400 text-yellow-400' : i === full && hasHalf ? 'fill-yellow-400/50 text-yellow-400' : 'text-gray-600')} />
+      ))}
+      <span className={cn('ml-1 text-gray-400', size === 'sm' ? 'text-xs' : 'text-sm')}>{formatRating(rating)}</span>
+    </div>
+  );
+}
+
+interface MatchPercentageProps {
+  rating: number;
+  className?: string;
+}
+
+export function MatchPercentage({ rating, className }: MatchPercentageProps) {
+  const match = Math.round(rating * 10);
+  return (
+    <span className={cn('font-semibold', match >= 70 ? 'text-green-500' : match >= 50 ? 'text-yellow-500' : 'text-gray-400', className)}>
+      {match}% Match
+    </span>
+  );
+}
+
+interface ThumbsRatingProps {
+  userRating?: number | null;
+  onRate?: (rating: number) => void;
+  className?: string;
+}
+
+export function ThumbsRating({ userRating, onRate, className }: ThumbsRatingProps) {
+  return (
+    <div className={cn('flex items-center gap-2', className)}>
+      <button onClick={() => onRate?.(1)} className={cn('p-2 rounded-full border-2 transition-all', userRating === 1 ? 'border-white bg-white text-black' : 'border-white/50 hover:border-white text-white')}>
+        <ThumbsUp className="w-4 h-4" />
+      </button>
+      <button onClick={() => onRate?.(-1)} className={cn('p-2 rounded-full border-2 transition-all rotate-180', userRating === -1 ? 'border-white bg-white text-black' : 'border-white/50 hover:border-white text-white')}>
+        <ThumbsUp className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
+=====================================
+FILE: components/common/Skeleton.tsx
+=====================================
+
+// ============================================================
+// SKELETON LOADING COMPONENTS
+// ============================================================
+
+import React from 'react';
+import { cn } from '@/lib/utils';
+
+interface SkeletonProps {
+  className?: string;
+}
+
+export function Skeleton({ className }: SkeletonProps) {
+  return <div className={cn('skeleton rounded bg-white/5', className)} />;
+}
+
+export function MovieCardSkeleton() {
+  return (
+    <div className="flex-shrink-0 w-[160px] md:w-[200px]">
+      <Skeleton className="aspect-[2/3] rounded-md" />
+      <Skeleton className="h-4 w-3/4 mt-2" />
+      <Skeleton className="h-3 w-1/2 mt-1" />
+    </div>
+  );
+}
+
+export function HeroSkeleton() {
+  return (
+    <div className="relative h-[80vh] w-full">
+      <Skeleton className="absolute inset-0" />
+      <div className="absolute bottom-1/4 left-12 space-y-4">
+        <Skeleton className="h-16 w-96" />
+        <Skeleton className="h-6 w-[500px]" />
+        <Skeleton className="h-6 w-[400px]" />
+        <div className="flex gap-3 mt-6">
+          <Skeleton className="h-12 w-32 rounded" />
+          <Skeleton className="h-12 w-40 rounded" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CategoryRowSkeleton() {
+  return (
+    <div className="px-4 md:px-12 mb-8">
+      <Skeleton className="h-7 w-48 mb-4" />
+      <div className="flex gap-2 overflow-hidden">
+        {Array.from({ length: 7 }).map((_, i) => (
+          <MovieCardSkeleton key={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function MovieGridSkeleton({ count = 20 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <MovieCardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+=====================================
+FILE: components/home/CategoryRow.tsx
+=====================================
+
+// ============================================================
+// CATEGORY ROW WITH HORIZONTAL SCROLL
+// ============================================================
+
+'use client';
+
+import React, { useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { MovieCard, NumberedMovieCard } from '@/components/movie/MovieCard';
+import { MovieCardSkeleton } from '@/components/common/Skeleton';
+import type { Movie, TVShow, MediaItem } from '@/types/movie';
+
+interface CategoryRowProps {
+  title: string;
+  items: (Movie | TVShow | MediaItem)[];
+  isLoading?: boolean;
+  variant?: 'default' | 'large' | 'top10';
+  className?: string;
+}
+
+export function CategoryRow({ title, items, isLoading = false, variant = 'default', className }: CategoryRowProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [showLeftArrow, setShowLeftArrow] = useState(false);
+  const [showRightArrow, setShowRightArrow] = useState(true);
+
+  const scroll = (direction: 'left' | 'right') => {
+    if (!scrollRef.current) return;
+    const scrollAmount = scrollRef.current.clientWidth * 0.8;
+    const newPosition = scrollRef.current.scrollLeft + (direction === 'left' ? -scrollAmount : scrollAmount);
+    scrollRef.current.scrollTo({ left: newPosition, behavior: 'smooth' });
+  };
+
+  const handleScroll = () => {
+    if (!scrollRef.current) return;
+    const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
+    setShowLeftArrow(scrollLeft > 20);
+    setShowRightArrow(scrollLeft < scrollWidth - clientWidth - 20);
+  };
+
+  if (isLoading) {
+    return (
+      <div className={cn('px-4 md:px-12 mb-8', className)}>
+        <div className="h-7 w-48 bg-white/10 rounded mb-4 skeleton" />
+        <div className="flex gap-2 overflow-hidden">
+          {Array.from({ length: 7 }).map((_, i) => <MovieCardSkeleton key={i} />)}
+        </div>
+      </div>
+    );
+  }
+
+  if (!items.length) return null;
+
+  return (
+    <div className={cn('relative group mb-8', className)}>
+      <h2 className="px-4 md:px-12 text-lg md:text-xl font-semibold text-white mb-3 flex items-center gap-2">
+        {title}
+        <ChevronRight className="w-5 h-5 text-[#54b9c5] opacity-0 group-hover:opacity-100 transition-opacity" />
+      </h2>
+
+      <div className="relative">
+        <button onClick={() => scroll('left')} className={cn('absolute left-0 top-0 bottom-0 w-12 md:w-16 z-20 flex items-center justify-center bg-gradient-to-r from-[#141414] to-transparent opacity-0 group-hover:opacity-100 transition-opacity', !showLeftArrow && 'hidden')}>
+          <ChevronLeft className="w-8 h-8 text-white" />
+        </button>
+
+        <div ref={scrollRef} onScroll={handleScroll} className="flex gap-2 overflow-x-auto scrollbar-hide px-4 md:px-12 py-4 -my-4">
+          {variant === 'top10'
+            ? items.slice(0, 10).map((item, i) => (
+              <NumberedMovieCard key={item.id} item={item as MediaItem} rank={i + 1} />
+            ))
+            : items.map((item) => (
+              <MovieCard key={item.id} item={item as MediaItem} variant={variant === 'large' ? 'backdrop' : 'poster'} />
+            ))}
+        </div>
+
+        <button onClick={() => scroll('right')} className={cn('absolute right-0 top-0 bottom-0 w-12 md:w-16 z-20 flex items-center justify-center bg-gradient-to-l from-[#141414] to-transparent opacity-0 group-hover:opacity-100 transition-opacity', !showRightArrow && 'hidden')}>
+          <ChevronRight className="w-8 h-8 text-white" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+=====================================
+FILE: components/home/Hero.tsx
+=====================================
+
+// ============================================================
+// HERO SECTION WITH AUTO-ROTATING CAROUSEL
+// ============================================================
+
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Play, Info, Volume2, VolumeX, ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn, getBackdropUrl, getTitle, truncateText, getGenreNames, getMediaType } from '@/lib/utils';
+import { useNetflixStore } from '@/stores/netflixStore';
+import type { MediaItem } from '@/types/movie';
+
+interface HeroProps {
+  items: MediaItem[];
+  autoPlay?: boolean;
+  interval?: number;
+}
+
+export function Hero({ items, autoPlay = true, interval = 8000 }: HeroProps) {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const { isMuted, toggleMute, openModal } = useNetflixStore();
+
+  const currentItem = items[currentIndex];
+  const title = getTitle(currentItem);
+  const mediaType = getMediaType(currentItem);
+  const genreNames = getGenreNames(currentItem.genre_ids, mediaType);
+
+  useEffect(() => {
+    if (!autoPlay || items.length <= 1) return;
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % items.length);
+    }, interval);
+    return () => clearInterval(timer);
+  }, [autoPlay, interval, items.length]);
+
+  const goToSlide = useCallback((index: number) => {
+    if (isTransitioning) return;
+    setIsTransitioning(true);
+    setCurrentIndex(index);
+    setTimeout(() => setIsTransitioning(false), 500);
+  }, [isTransitioning]);
+
+  const nextSlide = () => goToSlide((currentIndex + 1) % items.length);
+  const prevSlide = () => goToSlide((currentIndex - 1 + items.length) % items.length);
+
+  if (!currentItem) return null;
+
+  return (
+    <section className="relative h-[85vh] md:h-[90vh] w-full overflow-hidden -mt-14 md:-mt-16 group">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentIndex}
+          initial={{ opacity: 0, scale: 1.1 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.7 }}
+          className="absolute inset-0"
+        >
+          <Image src={getBackdropUrl(currentItem.backdrop_path, 'original')} alt={title} fill priority className="object-cover object-top" sizes="100vw" />
+        </motion.div>
+      </AnimatePresence>
+
+      <div className="absolute inset-0 hero-gradient" />
+      <div className="absolute inset-x-0 bottom-0 h-[40%] hero-gradient-bottom" />
+
+      <div className="absolute inset-0 flex items-center">
+        <div className="px-4 md:px-12 max-w-3xl">
+          <AnimatePresence mode="wait">
+            <motion.div key={currentIndex} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.5, delay: 0.2 }}>
+              <div className="flex items-center gap-2 mb-4">
+                <span className="text-[#E50914] font-bold text-sm tracking-widest">N</span>
+                <span className="text-gray-300 text-sm font-medium tracking-wider uppercase">{mediaType === 'tv' ? 'Series' : 'Film'}</span>
+              </div>
+
+              <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-white mb-4 drop-shadow-lg">{title}</h1>
+
+              <div className="flex flex-wrap gap-1 mb-4">
+                {genreNames.slice(0, 4).map((genre, i) => (
+                  <span key={i} className="text-sm text-gray-300">{genre}{i < Math.min(genreNames.length, 4) - 1 && ' •'}</span>
+                ))}
+              </div>
+
+              <p className="text-base md:text-lg text-gray-200 mb-6 line-clamp-3 max-w-2xl">{truncateText(currentItem.overview, 200)}</p>
+
+              <div className="flex items-center gap-3">
+                <button className="flex items-center gap-2 bg-white hover:bg-white/90 text-black font-semibold px-6 md:px-8 py-2.5 md:py-3 rounded transition-colors">
+                  <Play className="w-5 h-5 md:w-6 md:h-6 fill-black" />
+                  <span className="text-base md:text-lg">Play</span>
+                </button>
+                <button onClick={() => openModal(currentItem)} className="flex items-center gap-2 bg-gray-500/70 hover:bg-gray-500/50 text-white font-semibold px-6 md:px-8 py-2.5 md:py-3 rounded transition-colors">
+                  <Info className="w-5 h-5 md:w-6 md:h-6" />
+                  <span className="text-base md:text-lg">More Info</span>
+                </button>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      <div className="absolute bottom-8 right-4 md:right-12 flex items-center gap-3">
+        <button onClick={toggleMute} className="w-10 h-10 rounded-full border border-white/50 flex items-center justify-center hover:border-white transition-colors bg-black/30">
+          {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+        </button>
+        <div className="px-3 py-1 bg-gray-800/80 border-l-2 border-white text-sm">{currentItem.adult ? '18+' : '13+'}</div>
+      </div>
+
+      {items.length > 1 && (
+        <>
+          <button onClick={prevSlide} className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <ChevronLeft className="w-8 h-8" />
+          </button>
+          <button onClick={nextSlide} className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <ChevronRight className="w-8 h-8" />
+          </button>
+        </>
+      )}
+
+      {items.length > 1 && (
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2">
+          {items.slice(0, 5).map((_, i) => (
+            <button key={i} onClick={() => goToSlide(i)} className={cn('w-3 h-1 rounded-full transition-all', i === currentIndex ? 'bg-white w-6' : 'bg-white/40 hover:bg-white/60')} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+
+=====================================
+FILE: components/layout/Footer.tsx
+=====================================
+
+// ============================================================
+// FOOTER COMPONENT
+// ============================================================
+
+import React from 'react';
+import Link from 'next/link';
+import { Facebook, Instagram, Twitter, Youtube } from 'lucide-react';
+
+const footerLinks = [
+  ['Audio Description', 'Help Center', 'Gift Cards', 'Media Center'],
+  ['Investor Relations', 'Jobs', 'Terms of Use', 'Privacy'],
+  ['Legal Notices', 'Cookie Preferences', 'Corporate Information', 'Contact Us'],
+];
+
+export function Footer() {
+  return (
+    <footer className="bg-[#141414] text-gray-500 px-4 md:px-12 py-12 mt-16">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex gap-6 mb-6">
+          <a href="#" className="hover:text-white transition-colors"><Facebook className="w-6 h-6" /></a>
+          <a href="#" className="hover:text-white transition-colors"><Instagram className="w-6 h-6" /></a>
+          <a href="#" className="hover:text-white transition-colors"><Twitter className="w-6 h-6" /></a>
+          <a href="#" className="hover:text-white transition-colors"><Youtube className="w-6 h-6" /></a>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          {footerLinks.flat().map((link) => (
+            <Link key={link} href="#" className="text-xs hover:underline">{link}</Link>
+          ))}
+        </div>
+
+        <p className="text-xs text-gray-600">© 2024 Netflix Clone. Educational Project.</p>
+      </div>
+    </footer>
+  );
+}
+
+=====================================
+FILE: components/layout/Navbar.tsx
+=====================================
+
+// ============================================================
+// NAVBAR COMPONENT
+// ============================================================
+
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Search, Bell, ChevronDown, Menu, X, User } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useScrollPosition } from '@/hooks/useInfiniteScroll';
+import { NAV_ITEMS } from '@/lib/constants';
+
+export function Navbar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { isAtTop, scrollDirection } = useScrollPosition();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
+      setIsSearchOpen(false);
+      setSearchQuery('');
+    }
+  };
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
+
+  return (
+    <>
+      <motion.header
+        className={cn(
+          'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+          isAtTop ? 'bg-gradient-to-b from-black/80 to-transparent' : 'bg-[#141414]/95 backdrop-blur-sm',
+          scrollDirection === 'down' && !isAtTop && '-translate-y-full'
+        )}
+        initial={{ y: -100 }}
+        animate={{ y: 0 }}
+        transition={{ duration: 0.3 }}
+      >
+        <nav className="flex items-center justify-between px-4 md:px-12 py-3">
+          {/* Left */}
+          <div className="flex items-center gap-8">
+            {/* Logo */}
+            <Link href="/" className="flex-shrink-0">
+              <svg viewBox="0 0 111 30" className="h-6 md:h-7 fill-[#E50914]">
+                <path d="M105.062 14.28L111 30c-1.75-.25-3.499-.563-5.28-.845l-3.345-8.686-3.437 7.969c-1.687-.282-3.344-.376-5.031-.595l6.031-13.75L94.468 0h5.063l3.062 7.874L105.875 0h5.124l-5.937 14.28zM90.47 0l-2.313 5.22L85.845 0h-5.25l5.5 12.562L80.595 27h5.062l2.438-5.156 2.375 5.156h5.344l-5.437-12.156L95.782 0H90.47zM79.97 14.844c0 3.375.312 6.75.562 10.313h-4.812v-4.22c-1.095 2.064-3.157 4.564-7.22 4.564-4.093 0-7.718-3-7.718-8.25V0h5.125v15.812c0 2.969 1.687 4.532 4.187 4.532 2.813 0 4.75-2.25 4.75-5.313V0h5.126v14.844zM53.469 30V0h5.063v30h-5.063zM46.844 14.844c0 3.375.313 6.75.563 10.313h-4.813v-4.22c-1.094 2.064-3.156 4.564-7.218 4.564-4.094 0-7.72-3-7.72-8.25V0h5.126v15.812c0 2.969 1.688 4.532 4.188 4.532 2.812 0 4.75-2.25 4.75-5.313V0h5.124v14.844z" />
+              </svg>
+            </Link>
+
+            {/* Desktop Nav */}
+            <div className="hidden md:flex items-center gap-5">
+              {NAV_ITEMS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    'text-sm font-medium transition-colors hover:text-white',
+                    pathname === item.href ? 'text-white font-semibold' : 'text-gray-300'
+                  )}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Right */}
+          <div className="flex items-center gap-4">
+            {/* Search */}
+            <div className="relative">
+              <AnimatePresence mode="wait">
+                {isSearchOpen ? (
+                  <motion.form
+                    key="search-form"
+                    initial={{ width: 40, opacity: 0 }}
+                    animate={{ width: 250, opacity: 1 }}
+                    exit={{ width: 40, opacity: 0 }}
+                    onSubmit={handleSearch}
+                    className="flex items-center bg-black border border-white/50"
+                  >
+                    <Search className="w-5 h-5 ml-2 text-white" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Titles, people, genres"
+                      className="w-full bg-transparent text-white text-sm px-2 py-1.5 focus:outline-none"
+                      autoFocus
+                    />
+                    <button type="button" onClick={() => setIsSearchOpen(false)} className="p-1.5">
+                      <X className="w-4 h-4 text-white" />
+                    </button>
+                  </motion.form>
+                ) : (
+                  <motion.button key="search-btn" onClick={() => setIsSearchOpen(true)} className="p-1">
+                    <Search className="w-5 h-5 text-white hover:text-gray-300" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Notifications */}
+            <button className="relative p-1 hidden md:block">
+              <Bell className="w-5 h-5 text-white hover:text-gray-300" />
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-600 text-[10px] font-bold rounded-full flex items-center justify-center">3</span>
+            </button>
+
+            {/* Profile */}
+            <div className="relative hidden md:block">
+              <button onClick={() => setShowProfileMenu(!showProfileMenu)} className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                  <User className="w-5 h-5 text-white" />
+                </div>
+                <ChevronDown className={cn('w-4 h-4 text-white transition-transform', showProfileMenu && 'rotate-180')} />
+              </button>
+
+              <AnimatePresence>
+                {showProfileMenu && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setShowProfileMenu(false)} />
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 10 }}
+                      className="absolute right-0 top-full mt-2 w-48 bg-[#141414] border border-gray-700 rounded z-50"
+                    >
+                      <div className="py-2">
+                        <Link href="/my-list" className="block px-4 py-2 text-sm hover:bg-white/10">My List</Link>
+                        <Link href="/account" className="block px-4 py-2 text-sm hover:bg-white/10">Account</Link>
+                        <hr className="my-2 border-gray-700" />
+                        <button className="w-full text-left px-4 py-2 text-sm hover:bg-white/10">Sign Out</button>
+                      </div>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Mobile Menu */}
+            <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="md:hidden p-1">
+              {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
+        </nav>
+
+        {/* Mobile Menu Dropdown */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="md:hidden bg-[#141414] border-t border-gray-800"
+            >
+              <div className="px-4 py-4 space-y-3">
+                {NAV_ITEMS.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn('block py-2', pathname === item.href ? 'text-white font-semibold' : 'text-gray-400')}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.header>
+
+      <div className="h-14 md:h-16" />
+    </>
+  );
+}
+
+=====================================
+FILE: components/movie/MovieCard.tsx
+=====================================
+
+// ============================================================
+// MOVIE CARD COMPONENT
+// ============================================================
+
+'use client';
+
+import React, { useState } from 'react';
+import Image from 'next/image';
+import { motion } from 'framer-motion';
+import { Play, Plus, ThumbsUp, ChevronDown, Check } from 'lucide-react';
+import { cn, getPosterUrl, getTitle, getReleaseYear, getGenreNames, getMediaType } from '@/lib/utils';
+import { useNetflixStore } from '@/stores/netflixStore';
+import { MatchPercentage } from '@/components/common/Rating';
+import type { Movie, TVShow, MediaItem } from '@/types/movie';
+
+interface MovieCardProps {
+  item: Movie | TVShow | MediaItem;
+  variant?: 'poster' | 'backdrop' | 'compact';
+  showInfo?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function MovieCard({ item, variant = 'poster', showInfo = true, onClick, className }: MovieCardProps) {
+  const [isHovered, setIsHovered] = useState(false);
+  const { addToWatchlist, removeFromWatchlist, isInWatchlist, openModal } = useNetflixStore();
+
+  const title = getTitle(item);
+  const year = getReleaseYear(item);
+  const mediaType = getMediaType(item);
+  const inWatchlist = isInWatchlist(item.id);
+  const genres = getGenreNames(item.genre_ids, mediaType);
+
+  const handleWatchlistToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    inWatchlist ? removeFromWatchlist(item.id) : addToWatchlist(item);
+  };
+
+  const handleClick = () => onClick ? onClick() : openModal(item as MediaItem);
+
+  return (
+    <motion.div
+      className={cn(
+        'relative flex-shrink-0 cursor-pointer group',
+        variant === 'poster' && 'w-[160px] md:w-[200px]',
+        variant === 'backdrop' && 'w-[280px] md:w-[350px]',
+        variant === 'compact' && 'w-[120px] md:w-[150px]',
+        className
+      )}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onClick={handleClick}
+      whileHover={{ scale: 1.05, zIndex: 10 }}
+      transition={{ duration: 0.2 }}
+    >
+      <div className={cn(
+        'relative overflow-hidden rounded-md bg-zinc-900',
+        variant === 'poster' && 'aspect-[2/3]',
+        variant === 'backdrop' && 'aspect-video',
+        variant === 'compact' && 'aspect-[2/3]'
+      )}>
+        <Image
+          src={getPosterUrl(variant === 'backdrop' ? item.backdrop_path : item.poster_path)}
+          alt={title}
+          fill
+          className="object-cover transition-transform duration-300 group-hover:scale-110"
+          sizes="(max-width: 768px) 160px, 200px"
+        />
+
+        <motion.div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+
+        {isHovered && showInfo && (
+          <motion.div
+            className="absolute bottom-0 left-0 right-0 p-3"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <button className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90">
+                <Play className="w-4 h-4 text-black fill-black ml-0.5" />
+              </button>
+              <button onClick={handleWatchlistToggle} className="w-8 h-8 rounded-full border-2 border-white/70 flex items-center justify-center hover:border-white">
+                {inWatchlist ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              </button>
+              <button className="w-8 h-8 rounded-full border-2 border-white/70 flex items-center justify-center hover:border-white">
+                <ThumbsUp className="w-4 h-4" />
+              </button>
+              <button className="w-8 h-8 rounded-full border-2 border-white/70 flex items-center justify-center hover:border-white ml-auto">
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+            <MatchPercentage rating={item.vote_average} className="text-sm" />
+            <div className="flex items-center gap-2 text-xs text-gray-300 mt-1">
+              <span className="px-1 border border-gray-500">{mediaType === 'tv' ? 'TV' : 'HD'}</span>
+              <span>{year}</span>
+            </div>
+            <p className="text-xs text-gray-400 line-clamp-1 mt-1">{genres.slice(0, 3).join(' • ')}</p>
+          </motion.div>
+        )}
+
+        {item.vote_average >= 8 && (
+          <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-red-600 text-[10px] font-bold rounded">TOP 10</div>
+        )}
+      </div>
+
+      {!isHovered && showInfo && variant !== 'backdrop' && (
+        <div className="mt-2">
+          <h3 className="text-sm font-medium text-white line-clamp-1">{title}</h3>
+          <p className="text-xs text-gray-400">{year}</p>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+interface NumberedMovieCardProps extends MovieCardProps {
+  rank: number;
+}
+
+export function NumberedMovieCard({ rank, item, ...props }: NumberedMovieCardProps) {
+  return (
+    <div className="flex items-center">
+      <span className="text-[120px] md:text-[160px] font-black text-transparent leading-none -mr-6 md:-mr-8 z-0 select-none" style={{ WebkitTextStroke: '2px #595959' }}>{rank}</span>
+      <MovieCard item={item} variant="compact" {...props} />
+    </div>
+  );
+}
+
+=====================================
+FILE: components/movie/MovieGrid.tsx
+=====================================
+
+// ============================================================
+// MOVIE GRID COMPONENT
+// ============================================================
+
+'use client';
+
+import React from 'react';
+import { cn } from '@/lib/utils';
+import { MovieCard } from './MovieCard';
+import { MovieGridSkeleton } from '@/components/common/Skeleton';
+import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
+import type { Movie, TVShow, MediaItem } from '@/types/movie';
+
+interface MovieGridProps {
+  items: (Movie | TVShow | MediaItem)[];
+  isLoading?: boolean;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  columns?: 2 | 3 | 4 | 5 | 6;
+  className?: string;
+}
+
+export function MovieGrid({ items, isLoading = false, hasMore = false, onLoadMore, columns = 5, className }: MovieGridProps) {
+  const { loadMoreRef } = useInfiniteScroll(onLoadMore || (() => { }), hasMore, isLoading);
+
+  const gridCols = {
+    2: 'grid-cols-2',
+    3: 'grid-cols-2 sm:grid-cols-3',
+    4: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4',
+    5: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
+    6: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6',
+  };
+
+  if (isLoading && items.length === 0) return <MovieGridSkeleton count={20} />;
+
+  return (
+    <div className={className}>
+      <div className={cn('grid gap-4', gridCols[columns])}>
+        {items.map((item) => <MovieCard key={item.id} item={item as MediaItem} className="w-full" />)}
+      </div>
+
+      {hasMore && (
+        <div ref={loadMoreRef} className="flex justify-center py-8">
+          {isLoading && <div className="w-8 h-8 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+        </div>
+      )}
+
+      {!hasMore && items.length > 0 && <p className="text-center text-gray-500 py-8">No more items to load</p>}
+    </div>
+  );
+}
+
+=====================================
+FILE: components/movie/MovieModal.tsx
+=====================================
+
+// ============================================================
+// MOVIE DETAIL MODAL
+// ============================================================
+
+'use client';
+
+import React, { useEffect } from 'react';
+import Image from 'next/image';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Play, Plus, ThumbsUp, Check, Volume2, VolumeX } from 'lucide-react';
+import { cn, getBackdropUrl, getTitle, getReleaseYear, formatRuntime, getGenreNames, getMediaType, truncateText } from '@/lib/utils';
+import { useNetflixStore } from '@/stores/netflixStore';
+import { useMovieDetail } from '@/hooks/useMovies';
+import { useTVShowDetail } from '@/hooks/useTVShows';
+import { MatchPercentage } from '@/components/common/Rating';
+import type { MediaItem } from '@/types/movie';
+
+export function MovieModal() {
+  const { isModalOpen, selectedItem, closeModal, isMuted, toggleMute, addToWatchlist, removeFromWatchlist, isInWatchlist } = useNetflixStore();
+
+  const mediaType = selectedItem ? getMediaType(selectedItem) : 'movie';
+  const { movie } = useMovieDetail(mediaType === 'movie' ? selectedItem?.id ?? null : null);
+  const { show } = useTVShowDetail(mediaType === 'tv' ? selectedItem?.id ?? null : null);
+
+  const detail = mediaType === 'movie' ? movie : show;
+  const inWatchlist = selectedItem ? isInWatchlist(selectedItem.id) : false;
+
+  useEffect(() => {
+    document.body.style.overflow = isModalOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [isModalOpen]);
+
+  const handleWatchlistToggle = () => {
+    if (!selectedItem) return;
+    inWatchlist ? removeFromWatchlist(selectedItem.id) : addToWatchlist(selectedItem);
+  };
+
+  if (!selectedItem) return null;
+
+  const title = getTitle(selectedItem);
+  const year = getReleaseYear(selectedItem);
+  const genreNames = getGenreNames(selectedItem.genre_ids, mediaType);
+
+  return (
+    <AnimatePresence>
+      {isModalOpen && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-start justify-center pt-8 pb-8 overflow-y-auto" onClick={closeModal}>
+          <div className="fixed inset-0 bg-black/80" />
+
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0, y: 50 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.9, opacity: 0, y: 50 }}
+            transition={{ type: 'spring', damping: 25 }}
+            className="relative w-full max-w-4xl bg-[#181818] rounded-lg overflow-hidden shadow-2xl z-10 mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative aspect-video">
+              <Image src={getBackdropUrl(selectedItem.backdrop_path, 'large')} alt={title} fill className="object-cover" sizes="896px" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-transparent to-transparent" />
+
+              <button onClick={closeModal} className="absolute top-4 right-4 w-10 h-10 rounded-full bg-[#181818] flex items-center justify-center hover:bg-[#282828]">
+                <X className="w-6 h-6" />
+              </button>
+
+              <div className="absolute bottom-8 left-8 right-8">
+                <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">{title}</h2>
+                <div className="flex items-center gap-3">
+                  <button className="flex items-center gap-2 bg-white hover:bg-white/90 text-black font-semibold px-6 py-2 rounded">
+                    <Play className="w-5 h-5 fill-black" /> Play
+                  </button>
+                  <button onClick={handleWatchlistToggle} className="w-10 h-10 rounded-full border-2 border-white/70 flex items-center justify-center hover:border-white bg-black/30">
+                    {inWatchlist ? <Check className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+                  </button>
+                  <button className="w-10 h-10 rounded-full border-2 border-white/70 flex items-center justify-center hover:border-white bg-black/30">
+                    <ThumbsUp className="w-5 h-5" />
+                  </button>
+                  <button onClick={toggleMute} className="ml-auto w-10 h-10 rounded-full border border-white/50 flex items-center justify-center hover:border-white bg-black/30">
+                    {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-8">
+              <div className="grid md:grid-cols-3 gap-8">
+                <div className="md:col-span-2">
+                  <div className="flex items-center gap-3 mb-4 flex-wrap">
+                    <MatchPercentage rating={selectedItem.vote_average} />
+                    <span className="text-gray-400">{year}</span>
+                    {detail && 'runtime' in detail && detail.runtime && <span className="text-gray-400">{formatRuntime(detail.runtime)}</span>}
+                    {detail && 'number_of_seasons' in detail && <span className="text-gray-400">{detail.number_of_seasons} Season{detail.number_of_seasons > 1 ? 's' : ''}</span>}
+                    <span className="px-1.5 py-0.5 border border-gray-500 text-xs text-gray-400">HD</span>
+                  </div>
+                  <p className="text-gray-300 leading-relaxed">{selectedItem.overview}</p>
+                </div>
+
+                <div className="space-y-4 text-sm">
+                  <p><span className="text-gray-500">Genres:</span> <span className="text-white">{genreNames.join(', ')}</span></p>
+                  {detail && 'credits' in detail && detail.credits?.cast && (
+                    <p><span className="text-gray-500">Cast:</span> <span className="text-white">{detail.credits.cast.slice(0, 4).map(c => c.name).join(', ')}</span></p>
+                  )}
+                  {detail && 'tagline' in detail && detail.tagline && <p className="italic text-gray-400">"{detail.tagline}"</p>}
+                </div>
+              </div>
+
+              {detail && 'similar' in detail && detail.similar?.results?.length > 0 && (
+                <div className="mt-10">
+                  <h3 className="text-xl font-semibold text-white mb-4">More Like This</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    {detail.similar.results.slice(0, 6).map((item) => (
+                      <div key={item.id} className="bg-[#2f2f2f] rounded overflow-hidden">
+                        <div className="relative aspect-video">
+                          <Image src={getBackdropUrl(item.backdrop_path, 'medium')} alt={getTitle(item)} fill className="object-cover" sizes="300px" />
+                        </div>
+                        <div className="p-3">
+                          <MatchPercentage rating={item.vote_average} className="text-xs mb-1" />
+                          <h4 className="text-sm font-medium text-white line-clamp-1">{getTitle(item)}</h4>
+                          <p className="text-xs text-gray-400 line-clamp-2 mt-1">{truncateText(item.overview, 80)}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+=====================================
+FILE: components/movie/VideoPlayer.tsx
+=====================================
+
+// ============================================================
+// VIDEO PLAYER COMPONENT
+// ============================================================
+
+'use client';
+
+import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { motion } from 'framer-motion';
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings } from 'lucide-react';
+import { cn, getYoutubeThumbnail } from '@/lib/utils';
+import { Skeleton } from '@/components/common/Skeleton';
+
+const ReactPlayer = dynamic(() => import('react-player/youtube'), { ssr: false, loading: () => <Skeleton className="aspect-video w-full" /> });
+
+interface VideoPlayerProps {
+  videoKey: string;
+  title?: string;
+  autoPlay?: boolean;
+  muted?: boolean;
+  onEnded?: () => void;
+  className?: string;
+}
+
+export function VideoPlayer({ videoKey, title, autoPlay = false, muted = true, onEnded, className }: VideoPlayerProps) {
+  const [isPlaying, setIsPlaying] = useState(autoPlay);
+  const [isMuted, setIsMuted] = useState(muted);
+  const [progress, setProgress] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+
+  return (
+    <div className={cn('relative group bg-black', className)} onMouseEnter={() => setShowControls(true)} onMouseLeave={() => setShowControls(false)}>
+      <ReactPlayer
+        url={`https://www.youtube.com/watch?v=${videoKey}`}
+        width="100%" height="100%"
+        playing={isPlaying} muted={isMuted}
+        onProgress={(s) => setProgress(s.played * 100)}
+        onEnded={onEnded}
+        config={{ playerVars: { modestbranding: 1, rel: 0 } }}
+      />
+
+      <motion.div initial={false} animate={{ opacity: showControls ? 1 : 0 }} className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
+
+      {title && showControls && <div className="absolute top-4 left-4"><h3 className="text-white font-semibold">{title}</h3></div>}
+
+      {!isPlaying && (
+        <button onClick={() => setIsPlaying(true)} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-white/20 backdrop-blur flex items-center justify-center hover:bg-white/30">
+          <Play className="w-10 h-10 text-white fill-white ml-1" />
+        </button>
+      )}
+
+      <motion.div initial={false} animate={{ opacity: showControls ? 1 : 0, y: showControls ? 0 : 10 }} className="absolute bottom-0 left-0 right-0 p-4">
+        <div className="w-full h-1 bg-white/30 rounded-full mb-4 cursor-pointer">
+          <div className="h-full bg-red-600 rounded-full" style={{ width: `${progress}%` }} />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <button onClick={() => setIsPlaying(!isPlaying)} className="hover:scale-110 transition-transform">
+              {isPlaying ? <Pause className="w-6 h-6 text-white" /> : <Play className="w-6 h-6 text-white fill-white" />}
+            </button>
+            <button onClick={() => setIsMuted(!isMuted)} className="hover:scale-110 transition-transform">
+              {isMuted ? <VolumeX className="w-6 h-6 text-white" /> : <Volume2 className="w-6 h-6 text-white" />}
+            </button>
+          </div>
+          <div className="flex items-center gap-4">
+            <button className="hover:scale-110 transition-transform"><Settings className="w-5 h-5 text-white" /></button>
+            <button onClick={() => setIsFullscreen(!isFullscreen)} className="hover:scale-110 transition-transform">
+              {isFullscreen ? <Minimize className="w-6 h-6 text-white" /> : <Maximize className="w-6 h-6 text-white" />}
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+interface VideoThumbnailProps {
+  videoKey: string;
+  title?: string;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function VideoThumbnail({ videoKey, title, onClick, className }: VideoThumbnailProps) {
+  return (
+    <button onClick={onClick} className={cn('relative aspect-video bg-zinc-900 rounded overflow-hidden group', className)}>
+      <img src={getYoutubeThumbnail(videoKey)} alt={title || 'Video'} className="w-full h-full object-cover" />
+      <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+        <Play className="w-12 h-12 text-white fill-white" />
+      </div>
+      {title && <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black to-transparent"><p className="text-sm text-white line-clamp-1">{title}</p></div>}
+    </button>
+  );
+}
+
+=====================================
+FILE: components/ui/badge.tsx
+=====================================
+
+import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
+import { cva, type VariantProps } from "class-variance-authority"
+
+import { cn } from "@/lib/utils"
+
+const badgeVariants = cva(
+  "inline-flex items-center justify-center rounded-full border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
+  {
+    variants: {
+      variant: {
+        default:
+          "border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        secondary:
+          "border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+        destructive:
+          "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+        outline:
+          "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
+
+function Badge({
+  className,
+  variant,
+  asChild = false,
+  ...props
+}: React.ComponentProps<"span"> &
+  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : "span"
+
+  return (
+    <Comp
+      data-slot="badge"
+      className={cn(badgeVariants({ variant }), className)}
+      {...props}
+    />
+  )
+}
+
+export { Badge, badgeVariants }
+
+
+=====================================
+FILE: components/ui/button.tsx
+=====================================
+
+import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
+import { cva, type VariantProps } from "class-variance-authority"
+
+import { cn } from "@/lib/utils"
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive:
+          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+        outline:
+          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        icon: "size-9",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+
+function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  ...props
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }) {
+  const Comp = asChild ? Slot : "button"
+
+  return (
+    <Comp
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
+  )
+}
+
+export { Button, buttonVariants }
+
+
+=====================================
+FILE: components/ui/dialog.tsx
+=====================================
+
+"use client"
+
+import * as React from "react"
+import * as DialogPrimitive from "@radix-ui/react-dialog"
+import { XIcon } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+
+function Dialog({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}
+
+function DialogTrigger({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+}
+
+function DialogPortal({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
+  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+}
+
+function DialogClose({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+}
+
+function DialogOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  return (
+    <DialogPrimitive.Overlay
+      data-slot="dialog-overlay"
+      className={cn(
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  showCloseButton?: boolean
+}) {
+  return (
+    <DialogPortal data-slot="dialog-portal">
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg",
+          className
+        )}
+        {...props}
+      >
+        {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot="dialog-close"
+            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          >
+            <XIcon />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+}
+
+function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      {...props}
+    />
+  )
+}
+
+function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-footer"
+      className={cn(
+        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DialogTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) {
+  return (
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn("text-lg leading-none font-semibold", className)}
+      {...props}
+    />
+  )
+}
+
+function DialogDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+  return (
+    <DialogPrimitive.Description
+      data-slot="dialog-description"
+      className={cn("text-muted-foreground text-sm", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+}
+
+
+=====================================
+FILE: components/ui/scroll-area.tsx
+=====================================
+
+"use client"
+
+import * as React from "react"
+import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
+
+import { cn } from "@/lib/utils"
+
+function ScrollArea({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+  return (
+    <ScrollAreaPrimitive.Root
+      data-slot="scroll-area"
+      className={cn("relative", className)}
+      {...props}
+    >
+      <ScrollAreaPrimitive.Viewport
+        data-slot="scroll-area-viewport"
+        className="focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar />
+      <ScrollAreaPrimitive.Corner />
+    </ScrollAreaPrimitive.Root>
+  )
+}
+
+function ScrollBar({
+  className,
+  orientation = "vertical",
+  ...props
+}: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) {
+  return (
+    <ScrollAreaPrimitive.ScrollAreaScrollbar
+      data-slot="scroll-area-scrollbar"
+      orientation={orientation}
+      className={cn(
+        "flex touch-none p-px transition-colors select-none",
+        orientation === "vertical" &&
+          "h-full w-2.5 border-l border-l-transparent",
+        orientation === "horizontal" &&
+          "h-2.5 flex-col border-t border-t-transparent",
+        className
+      )}
+      {...props}
+    >
+      <ScrollAreaPrimitive.ScrollAreaThumb
+        data-slot="scroll-area-thumb"
+        className="bg-border relative flex-1 rounded-full"
+      />
+    </ScrollAreaPrimitive.ScrollAreaScrollbar>
+  )
+}
+
+export { ScrollArea, ScrollBar }
+
+
+=====================================
+FILE: components/ui/skeleton.tsx
+=====================================
+
+import { cn } from "@/lib/utils"
+
+function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="skeleton"
+      className={cn("bg-accent animate-pulse rounded-md", className)}
+      {...props}
+    />
+  )
+}
+
+export { Skeleton }
+
+
+=====================================
+FILE: components/ui/tabs.tsx
+=====================================
+
+"use client"
+
+import * as React from "react"
+import * as TabsPrimitive from "@radix-ui/react-tabs"
+
+import { cn } from "@/lib/utils"
+
+function Tabs({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  return (
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      className={cn("flex flex-col gap-2", className)}
+      {...props}
+    />
+  )
+}
+
+function TabsList({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.List>) {
+  return (
+    <TabsPrimitive.List
+      data-slot="tabs-list"
+      className={cn(
+        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function TabsTrigger({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  return (
+    <TabsPrimitive.Trigger
+      data-slot="tabs-trigger"
+      className={cn(
+        "data-[state=active]:bg-background dark:data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 text-foreground dark:text-muted-foreground inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function TabsContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return (
+    <TabsPrimitive.Content
+      data-slot="tabs-content"
+      className={cn("flex-1 outline-none", className)}
+      {...props}
+    />
+  )
+}
+
+export { Tabs, TabsList, TabsTrigger, TabsContent }
+
+
+=====================================
+FILE: hooks/useInfiniteScroll.ts
+=====================================
+
+// ============================================================
+// INFINITE SCROLL HOOK
+// ============================================================
+
+'use client';
+
+import { useEffect, useRef, useCallback } from 'react';
+
+interface UseInfiniteScrollOptions {
+  threshold?: number;
+  rootMargin?: string;
+  enabled?: boolean;
+}
+
+export function useInfiniteScroll(
+  onLoadMore: () => void | Promise<void>,
+  hasMore: boolean,
+  isLoading: boolean,
+  options: UseInfiniteScrollOptions = {}
+) {
+  const { threshold = 0.1, rootMargin = '100px', enabled = true } = options;
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const handleObserver = useCallback(
+    (entries: IntersectionObserverEntry[]) => {
+      const [entry] = entries;
+      if (entry.isIntersecting && hasMore && !isLoading && enabled) {
+        onLoadMore();
+      }
+    },
+    [hasMore, isLoading, onLoadMore, enabled]
+  );
+
+  useEffect(() => {
+    const element = loadMoreRef.current;
+    if (!element) return;
+
+    observerRef.current = new IntersectionObserver(handleObserver, {
+      threshold,
+      rootMargin,
+    });
+
+    observerRef.current.observe(element);
+
+    return () => {
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+      }
+    };
+  }, [handleObserver, threshold, rootMargin]);
+
+  return { loadMoreRef };
+}
+
+// ============================================================
+// USE SCROLL POSITION HOOK
+// ============================================================
+
+import { useState, useEffect } from 'react';
+
+export function useScrollPosition() {
+  const [scrollY, setScrollY] = useState(0);
+  const [scrollDirection, setScrollDirection] = useState<'up' | 'down'>('up');
+  const [isAtTop, setIsAtTop] = useState(true);
+
+  useEffect(() => {
+    let lastScrollY = window.scrollY;
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+
+      setScrollY(currentScrollY);
+      setIsAtTop(currentScrollY < 10);
+      setScrollDirection(currentScrollY > lastScrollY ? 'down' : 'up');
+
+      lastScrollY = currentScrollY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  return { scrollY, scrollDirection, isAtTop };
+}
+
+=====================================
+FILE: hooks/useMovies.ts
+=====================================
+
+// ============================================================
+// MOVIE HOOKS
+// ============================================================
+
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import {
+  getPopularMovies,
+  getTopRatedMovies,
+  getNowPlayingMovies,
+  getUpcomingMovies,
+  getMovieDetails,
+  getSimilarMovies,
+  getMovieRecommendations,
+  discoverMovies,
+  getTrendingMovies,
+  getMoviesByGenre,
+} from '@/lib/api';
+import type { Movie, MovieDetail, MovieResults } from '@/types/movie';
+
+// ============================================================
+// USE MOVIES HOOK (Generic)
+// ============================================================
+
+interface UseMoviesOptions {
+  initialPage?: number;
+  autoFetch?: boolean;
+}
+
+interface UseMoviesReturn {
+  movies: Movie[];
+  isLoading: boolean;
+  error: string | null;
+  page: number;
+  totalPages: number;
+  hasMore: boolean;
+  fetchMore: () => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+export function useMovies(
+  fetchFunction: (page: number) => Promise<MovieResults>,
+  options: UseMoviesOptions = {}
+): UseMoviesReturn {
+  const { initialPage = 1, autoFetch = true } = options;
+
+  const [movies, setMovies] = useState<Movie[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(initialPage);
+  const [totalPages, setTotalPages] = useState(0);
+
+  const fetchMovies = useCallback(async (pageNum: number, append: boolean = false) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await fetchFunction(pageNum);
+      setMovies(prev => append ? [...prev, ...data.results] : data.results);
+      setTotalPages(data.total_pages);
+      setPage(pageNum);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch movies');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchFunction]);
+
+  const fetchMore = useCallback(async () => {
+    if (page < totalPages && !isLoading) {
+      await fetchMovies(page + 1, true);
+    }
+  }, [page, totalPages, isLoading, fetchMovies]);
+
+  const refresh = useCallback(async () => {
+    setMovies([]);
+    await fetchMovies(1, false);
+  }, [fetchMovies]);
+
+  useEffect(() => {
+    if (autoFetch) {
+      fetchMovies(initialPage);
+    }
+  }, [autoFetch, initialPage, fetchMovies]);
+
+  return {
+    movies,
+    isLoading,
+    error,
+    page,
+    totalPages,
+    hasMore: page < totalPages,
+    fetchMore,
+    refresh,
+  };
+}
+
+// ============================================================
+// SPECIFIC MOVIE HOOKS
+// ============================================================
+
+export function usePopularMovies(options?: UseMoviesOptions) {
+  return useMovies(getPopularMovies, options);
+}
+
+export function useTopRatedMovies(options?: UseMoviesOptions) {
+  return useMovies(getTopRatedMovies, options);
+}
+
+export function useNowPlayingMovies(options?: UseMoviesOptions) {
+  return useMovies(getNowPlayingMovies, options);
+}
+
+export function useUpcomingMovies(options?: UseMoviesOptions) {
+  return useMovies(getUpcomingMovies, options);
+}
+
+export function useTrendingMovies(options?: UseMoviesOptions) {
+  return useMovies(getTrendingMovies, options);
+}
+
+export function useMoviesByGenre(genreId: number, options?: UseMoviesOptions) {
+  const fetchByGenre = useCallback((page: number) => getMoviesByGenre(genreId, page), [genreId]);
+  return useMovies(fetchByGenre, options);
+}
+
+// ============================================================
+// USE MOVIE DETAIL HOOK
+// ============================================================
+
+interface UseMovieDetailReturn {
+  movie: MovieDetail | null;
+  isLoading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+}
+
+export function useMovieDetail(movieId: number | null): UseMovieDetailReturn {
+  const [movie, setMovie] = useState<MovieDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchMovie = useCallback(async () => {
+    if (!movieId) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await getMovieDetails(movieId);
+      setMovie(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch movie');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [movieId]);
+
+  useEffect(() => {
+    fetchMovie();
+  }, [fetchMovie]);
+
+  return {
+    movie,
+    isLoading,
+    error,
+    refresh: fetchMovie,
+  };
+}
+
+// ============================================================
+// USE SIMILAR MOVIES HOOK
+// ============================================================
+
+export function useSimilarMovies(movieId: number | null, options?: UseMoviesOptions) {
+  const fetchSimilar = useCallback(
+    (page: number) => movieId ? getSimilarMovies(movieId, page) : Promise.resolve({ page: 1, results: [], total_pages: 0, total_results: 0 }),
+    [movieId]
+  );
+  return useMovies(fetchSimilar, { ...options, autoFetch: !!movieId });
+}
+
+// ============================================================
+// USE DISCOVER MOVIES HOOK
+// ============================================================
+
+interface DiscoverParams {
+  sortBy?: string;
+  genreId?: number;
+  year?: number;
+  minRating?: number;
+}
+
+export function useDiscoverMovies(params: DiscoverParams, options?: UseMoviesOptions) {
+  const fetchDiscover = useCallback(
+    (page: number) => discoverMovies({
+      page,
+      sort_by: params.sortBy,
+      with_genres: params.genreId?.toString(),
+      year: params.year?.toString(),
+      'vote_average.gte': params.minRating?.toString(),
+    }),
+    [params.sortBy, params.genreId, params.year, params.minRating]
+  );
+  return useMovies(fetchDiscover, options);
+}
+
+=====================================
+FILE: hooks/useSearch.ts
+=====================================
+
+// ============================================================
+// SEARCH HOOKS
+// ============================================================
+
+'use client';
+
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { multiSearch, searchMovies, searchTVShows } from '@/lib/api';
+import { useNetflixStore } from '@/stores/netflixStore';
+import { debounce } from '@/lib/utils';
+import type { MediaItem, Movie, TVShow } from '@/types/movie';
+
+// ============================================================
+// USE SEARCH HOOK
+// ============================================================
+
+interface UseSearchOptions {
+  debounceMs?: number;
+  minQueryLength?: number;
+  searchType?: 'multi' | 'movie' | 'tv';
+}
+
+interface UseSearchReturn {
+  query: string;
+  setQuery: (query: string) => void;
+  results: MediaItem[] | Movie[] | TVShow[];
+  isLoading: boolean;
+  error: string | null;
+  page: number;
+  totalPages: number;
+  totalResults: number;
+  hasMore: boolean;
+  fetchMore: () => Promise<void>;
+  clearResults: () => void;
+}
+
+export function useSearch(options: UseSearchOptions = {}): UseSearchReturn {
+  const {
+    debounceMs = 300,
+    minQueryLength = 2,
+    searchType = 'multi',
+  } = options;
+
+  const { addRecentSearch } = useNetflixStore();
+
+  const [query, setQueryState] = useState('');
+  const [results, setResults] = useState<MediaItem[] | Movie[] | TVShow[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalResults, setTotalResults] = useState(0);
+
+  // Search function
+  const performSearch = useCallback(async (searchQuery: string, pageNum: number = 1) => {
+    if (searchQuery.length < minQueryLength) {
+      setResults([]);
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      let data;
+      switch (searchType) {
+        case 'movie':
+          data = await searchMovies(searchQuery, pageNum);
+          break;
+        case 'tv':
+          data = await searchTVShows(searchQuery, pageNum);
+          break;
+        default:
+          data = await multiSearch(searchQuery, pageNum);
+      }
+
+      if (pageNum === 1) {
+        setResults(data.results);
+        addRecentSearch(searchQuery);
+      } else {
+        setResults(prev => [...prev, ...data.results]);
+      }
+
+      setPage(pageNum);
+      setTotalPages(data.total_pages);
+      setTotalResults(data.total_results);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Search failed');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [searchType, minQueryLength, addRecentSearch]);
+
+  // Debounced search
+  const debouncedSearch = useMemo(
+    () => debounce((q: string) => performSearch(q, 1), debounceMs),
+    [performSearch, debounceMs]
+  );
+
+  // Set query and trigger search
+  const setQuery = useCallback((newQuery: string) => {
+    setQueryState(newQuery);
+    if (newQuery.length >= minQueryLength) {
+      debouncedSearch(newQuery);
+    } else {
+      setResults([]);
+    }
+  }, [minQueryLength, debouncedSearch]);
+
+  // Fetch more results
+  const fetchMore = useCallback(async () => {
+    if (page < totalPages && !isLoading && query) {
+      await performSearch(query, page + 1);
+    }
+  }, [page, totalPages, isLoading, query, performSearch]);
+
+  // Clear results
+  const clearResults = useCallback(() => {
+    setQueryState('');
+    setResults([]);
+    setPage(1);
+    setTotalPages(0);
+    setTotalResults(0);
+  }, []);
+
+  return {
+    query,
+    setQuery,
+    results,
+    isLoading,
+    error,
+    page,
+    totalPages,
+    totalResults,
+    hasMore: page < totalPages,
+    fetchMore,
+    clearResults,
+  };
+}
+
+// ============================================================
+// USE TRENDING HOOK
+// ============================================================
+
+import { getTrendingAll } from '@/lib/api';
+
+interface UseTrendingReturn {
+  items: MediaItem[];
+  isLoading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+}
+
+export function useTrending(timeWindow: 'day' | 'week' = 'week'): UseTrendingReturn {
+  const [items, setItems] = useState<MediaItem[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchTrending = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await getTrendingAll(timeWindow);
+      // Filter only movies and TV shows
+      const filtered = data.results.filter(
+        item => item.media_type === 'movie' || item.media_type === 'tv'
+      );
+      setItems(filtered);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch trending');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [timeWindow]);
+
+  useEffect(() => {
+    fetchTrending();
+  }, [fetchTrending]);
+
+  return {
+    items,
+    isLoading,
+    error,
+    refresh: fetchTrending,
+  };
+}
+
+// ============================================================
+// USE CATEGORY DATA HOOK
+// ============================================================
+
+import { getCategoryData } from '@/lib/api';
+import type { CategoryRow } from '@/types/movie';
+
+export function useCategoryData(category: CategoryRow) {
+  const [items, setItems] = useState<(Movie | TVShow)[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await getCategoryData(category.endpoint);
+      setItems(data.results);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch category');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [category.endpoint]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  return {
+    items,
+    isLoading,
+    error,
+    refresh: fetchData,
+    mediaType: category.mediaType,
+  };
+}
+
+=====================================
+FILE: hooks/useTVShows.ts
+=====================================
+
+// ============================================================
+// TV SHOW HOOKS
+// ============================================================
+
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import {
+  getPopularTVShows,
+  getTopRatedTVShows,
+  getOnTheAirTVShows,
+  getAiringTodayTVShows,
+  getTVShowDetails,
+  getTrendingTVShows,
+  getNetflixOriginals,
+  getTVShowsByGenre,
+  discoverTVShows,
+} from '@/lib/api';
+import type { TVShow, TVShowDetail, TVShowResults } from '@/types/movie';
+
+// ============================================================
+// USE TV SHOWS HOOK (Generic)
+// ============================================================
+
+interface UseTVShowsOptions {
+  initialPage?: number;
+  autoFetch?: boolean;
+}
+
+interface UseTVShowsReturn {
+  shows: TVShow[];
+  isLoading: boolean;
+  error: string | null;
+  page: number;
+  totalPages: number;
+  hasMore: boolean;
+  fetchMore: () => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+export function useTVShows(
+  fetchFunction: (page: number) => Promise<TVShowResults>,
+  options: UseTVShowsOptions = {}
+): UseTVShowsReturn {
+  const { initialPage = 1, autoFetch = true } = options;
+
+  const [shows, setShows] = useState<TVShow[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(initialPage);
+  const [totalPages, setTotalPages] = useState(0);
+
+  const fetchShows = useCallback(async (pageNum: number, append: boolean = false) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await fetchFunction(pageNum);
+      setShows(prev => append ? [...prev, ...data.results] : data.results);
+      setTotalPages(data.total_pages);
+      setPage(pageNum);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch TV shows');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchFunction]);
+
+  const fetchMore = useCallback(async () => {
+    if (page < totalPages && !isLoading) {
+      await fetchShows(page + 1, true);
+    }
+  }, [page, totalPages, isLoading, fetchShows]);
+
+  const refresh = useCallback(async () => {
+    setShows([]);
+    await fetchShows(1, false);
+  }, [fetchShows]);
+
+  useEffect(() => {
+    if (autoFetch) {
+      fetchShows(initialPage);
+    }
+  }, [autoFetch, initialPage, fetchShows]);
+
+  return {
+    shows,
+    isLoading,
+    error,
+    page,
+    totalPages,
+    hasMore: page < totalPages,
+    fetchMore,
+    refresh,
+  };
+}
+
+// ============================================================
+// SPECIFIC TV SHOW HOOKS
+// ============================================================
+
+export function usePopularTVShows(options?: UseTVShowsOptions) {
+  return useTVShows(getPopularTVShows, options);
+}
+
+export function useTopRatedTVShows(options?: UseTVShowsOptions) {
+  return useTVShows(getTopRatedTVShows, options);
+}
+
+export function useOnTheAirTVShows(options?: UseTVShowsOptions) {
+  return useTVShows(getOnTheAirTVShows, options);
+}
+
+export function useAiringTodayTVShows(options?: UseTVShowsOptions) {
+  return useTVShows(getAiringTodayTVShows, options);
+}
+
+export function useTrendingTVShows(options?: UseTVShowsOptions) {
+  return useTVShows(getTrendingTVShows, options);
+}
+
+export function useNetflixOriginals(options?: UseTVShowsOptions) {
+  return useTVShows(getNetflixOriginals, options);
+}
+
+export function useTVShowsByGenre(genreId: number, options?: UseTVShowsOptions) {
+  const fetchByGenre = useCallback((page: number) => getTVShowsByGenre(genreId, page), [genreId]);
+  return useTVShows(fetchByGenre, options);
+}
+
+// ============================================================
+// USE TV SHOW DETAIL HOOK
+// ============================================================
+
+interface UseTVShowDetailReturn {
+  show: TVShowDetail | null;
+  isLoading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+}
+
+export function useTVShowDetail(tvId: number | null): UseTVShowDetailReturn {
+  const [show, setShow] = useState<TVShowDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchShow = useCallback(async () => {
+    if (!tvId) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await getTVShowDetails(tvId);
+      setShow(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch TV show');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [tvId]);
+
+  useEffect(() => {
+    fetchShow();
+  }, [fetchShow]);
+
+  return {
+    show,
+    isLoading,
+    error,
+    refresh: fetchShow,
+  };
+}
+
+
+=====================================
+FILE: lib/api.ts
+=====================================
+
+// ============================================================
+// TMDB API INTEGRATION
+// ============================================================
+
+import { API_CONFIG } from './constants';
+import type {
+  Movie,
+  TVShow,
+  MovieDetail,
+  TVShowDetail,
+  MovieResults,
+  TVShowResults,
+  MultiSearchResults,
+  VideoResults,
+  Credits,
+  ReviewResults,
+  Genre,
+  MediaItem,
+} from '@/types/movie';
+
+const { BASE_URL, API_KEY } = API_CONFIG;
+
+// ============================================================
+// BASE FETCHER
+// ============================================================
+
+async function fetcher<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
+  const url = new URL(`${BASE_URL}${endpoint}`);
+  url.searchParams.set('api_key', API_KEY);
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) url.searchParams.set(key, value);
+  });
+
+  const response = await fetch(url.toString(), {
+    next: { revalidate: 3600 }, // Cache for 1 hour
+  });
+
+  if (!response.ok) {
+    throw new Error(`TMDB API Error: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+// ============================================================
+// MOVIES
+// ============================================================
+
+// Get Popular Movies
+export async function getPopularMovies(page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>('/movie/popular', { page: page.toString() });
+}
+
+// Get Top Rated Movies
+export async function getTopRatedMovies(page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>('/movie/top_rated', { page: page.toString() });
+}
+
+// Get Now Playing Movies
+export async function getNowPlayingMovies(page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>('/movie/now_playing', { page: page.toString() });
+}
+
+// Get Upcoming Movies
+export async function getUpcomingMovies(page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>('/movie/upcoming', { page: page.toString() });
+}
+
+// Get Movie Details
+export async function getMovieDetails(movieId: number): Promise<MovieDetail> {
+  return fetcher<MovieDetail>(`/movie/${movieId}`, {
+    append_to_response: 'videos,credits,similar,recommendations,images',
+  });
+}
+
+// Get Movie Videos
+export async function getMovieVideos(movieId: number): Promise<VideoResults> {
+  return fetcher<VideoResults>(`/movie/${movieId}/videos`);
+}
+
+// Get Movie Credits
+export async function getMovieCredits(movieId: number): Promise<Credits> {
+  return fetcher<Credits>(`/movie/${movieId}/credits`);
+}
+
+// Get Movie Reviews
+export async function getMovieReviews(movieId: number, page: number = 1): Promise<ReviewResults> {
+  return fetcher<ReviewResults>(`/movie/${movieId}/reviews`, { page: page.toString() });
+}
+
+// Get Similar Movies
+export async function getSimilarMovies(movieId: number, page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>(`/movie/${movieId}/similar`, { page: page.toString() });
+}
+
+// Get Movie Recommendations
+export async function getMovieRecommendations(movieId: number, page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>(`/movie/${movieId}/recommendations`, { page: page.toString() });
+}
+
+// Discover Movies
+export async function discoverMovies(params: {
+  page?: number;
+  sort_by?: string;
+  with_genres?: string;
+  year?: string;
+  'vote_average.gte'?: string;
+  'vote_count.gte'?: string;
+}): Promise<MovieResults> {
+  return fetcher<MovieResults>('/discover/movie', {
+    page: (params.page || 1).toString(),
+    sort_by: params.sort_by || 'popularity.desc',
+    with_genres: params.with_genres || '',
+    year: params.year || '',
+    'vote_average.gte': params['vote_average.gte'] || '',
+    'vote_count.gte': params['vote_count.gte'] || '100',
+  });
+}
+
+// ============================================================
+// TV SHOWS
+// ============================================================
+
+// Get Popular TV Shows
+export async function getPopularTVShows(page: number = 1): Promise<TVShowResults> {
+  return fetcher<TVShowResults>('/tv/popular', { page: page.toString() });
+}
+
+// Get Top Rated TV Shows
+export async function getTopRatedTVShows(page: number = 1): Promise<TVShowResults> {
+  return fetcher<TVShowResults>('/tv/top_rated', { page: page.toString() });
+}
+
+// Get On The Air TV Shows
+export async function getOnTheAirTVShows(page: number = 1): Promise<TVShowResults> {
+  return fetcher<TVShowResults>('/tv/on_the_air', { page: page.toString() });
+}
+
+// Get Airing Today TV Shows
+export async function getAiringTodayTVShows(page: number = 1): Promise<TVShowResults> {
+  return fetcher<TVShowResults>('/tv/airing_today', { page: page.toString() });
+}
+
+// Get TV Show Details
+export async function getTVShowDetails(tvId: number): Promise<TVShowDetail> {
+  return fetcher<TVShowDetail>(`/tv/${tvId}`, {
+    append_to_response: 'videos,credits,similar,recommendations',
+  });
+}
+
+// Get TV Show Videos
+export async function getTVShowVideos(tvId: number): Promise<VideoResults> {
+  return fetcher<VideoResults>(`/tv/${tvId}/videos`);
+}
+
+// Get TV Show Credits
+export async function getTVShowCredits(tvId: number): Promise<Credits> {
+  return fetcher<Credits>(`/tv/${tvId}/credits`);
+}
+
+// Discover TV Shows
+export async function discoverTVShows(params: {
+  page?: number;
+  sort_by?: string;
+  with_genres?: string;
+  with_networks?: string;
+  first_air_date_year?: string;
+}): Promise<TVShowResults> {
+  return fetcher<TVShowResults>('/discover/tv', {
+    page: (params.page || 1).toString(),
+    sort_by: params.sort_by || 'popularity.desc',
+    with_genres: params.with_genres || '',
+    with_networks: params.with_networks || '',
+    first_air_date_year: params.first_air_date_year || '',
+  });
+}
+
+// ============================================================
+// TRENDING
+// ============================================================
+
+// Get Trending All (Movies + TV)
+export async function getTrendingAll(timeWindow: 'day' | 'week' = 'week'): Promise<MultiSearchResults> {
+  return fetcher<MultiSearchResults>(`/trending/all/${timeWindow}`);
+}
+
+// Get Trending Movies
+export async function getTrendingMovies(timeWindow: 'day' | 'week' = 'week'): Promise<MovieResults> {
+  return fetcher<MovieResults>(`/trending/movie/${timeWindow}`);
+}
+
+// Get Trending TV Shows
+export async function getTrendingTVShows(timeWindow: 'day' | 'week' = 'week'): Promise<TVShowResults> {
+  return fetcher<TVShowResults>(`/trending/tv/${timeWindow}`);
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+
+// Multi Search (Movies + TV + People)
+export async function multiSearch(query: string, page: number = 1): Promise<MultiSearchResults> {
+  return fetcher<MultiSearchResults>('/search/multi', {
+    query,
+    page: page.toString(),
+    include_adult: 'false',
+  });
+}
+
+// Search Movies
+export async function searchMovies(query: string, page: number = 1): Promise<MovieResults> {
+  return fetcher<MovieResults>('/search/movie', {
+    query,
+    page: page.toString(),
+    include_adult: 'false',
+  });
+}
+
+// Search TV Shows
+export async function searchTVShows(query: string, page: number = 1): Promise<TVShowResults> {
+  return fetcher<TVShowResults>('/search/tv', {
+    query,
+    page: page.toString(),
+    include_adult: 'false',
+  });
+}
+
+// ============================================================
+// GENRES
+// ============================================================
+
+// Get Movie Genres
+export async function getMovieGenres(): Promise<{ genres: Genre[] }> {
+  return fetcher<{ genres: Genre[] }>('/genre/movie/list');
+}
+
+// Get TV Genres
+export async function getTVGenres(): Promise<{ genres: Genre[] }> {
+  return fetcher<{ genres: Genre[] }>('/genre/tv/list');
+}
+
+// ============================================================
+// CUSTOM ENDPOINTS
+// ============================================================
+
+// Get Netflix Originals (Network ID 213 = Netflix)
+export async function getNetflixOriginals(page: number = 1): Promise<TVShowResults> {
+  return discoverTVShows({ with_networks: '213', page });
+}
+
+// Get Movies by Genre
+export async function getMoviesByGenre(genreId: number, page: number = 1): Promise<MovieResults> {
+  return discoverMovies({ with_genres: genreId.toString(), page });
+}
+
+// Get TV Shows by Genre
+export async function getTVShowsByGenre(genreId: number, page: number = 1): Promise<TVShowResults> {
+  return discoverTVShows({ with_genres: genreId.toString(), page });
+}
+
+// Get Category Data (generic endpoint fetcher)
+export async function getCategoryData(endpoint: string): Promise<MovieResults | TVShowResults | MultiSearchResults> {
+  // Handle discover endpoints with query params
+  if (endpoint.includes('?')) {
+    const [path, query] = endpoint.split('?');
+    const params = Object.fromEntries(new URLSearchParams(query));
+    return fetcher(path, params);
+  }
+  return fetcher(endpoint);
+}
+
+=====================================
+FILE: lib/constants.ts
+=====================================
+
+// ============================================================
+// NETFLIX CLONE - CONSTANTS & CONFIGURATION
+// ============================================================
+
+import type { CategoryRow, Genre } from '@/types/movie';
+
+// API Configuration
+export const API_CONFIG = {
+  BASE_URL: process.env.NEXT_PUBLIC_TMDB_BASE_URL || 'https://api.themoviedb.org/3',
+  API_KEY: process.env.NEXT_PUBLIC_TMDB_API_KEY || '',
+  IMAGE_BASE: process.env.NEXT_PUBLIC_TMDB_IMAGE_BASE || 'https://image.tmdb.org/t/p',
+};
+
+// Image Sizes
+export const IMAGE_SIZES = {
+  poster: {
+    small: 'w185',
+    medium: 'w342',
+    large: 'w500',
+    original: 'original',
+  },
+  backdrop: {
+    small: 'w300',
+    medium: 'w780',
+    large: 'w1280',
+    original: 'original',
+  },
+  profile: {
+    small: 'w45',
+    medium: 'w185',
+    large: 'h632',
+    original: 'original',
+  },
+  logo: {
+    small: 'w92',
+    medium: 'w154',
+    large: 'w300',
+    original: 'original',
+  },
+};
+
+// Movie Genres
+export const MOVIE_GENRES: Genre[] = [
+  { id: 28, name: 'Action' },
+  { id: 12, name: 'Adventure' },
+  { id: 16, name: 'Animation' },
+  { id: 35, name: 'Comedy' },
+  { id: 80, name: 'Crime' },
+  { id: 99, name: 'Documentary' },
+  { id: 18, name: 'Drama' },
+  { id: 10751, name: 'Family' },
+  { id: 14, name: 'Fantasy' },
+  { id: 36, name: 'History' },
+  { id: 27, name: 'Horror' },
+  { id: 10402, name: 'Music' },
+  { id: 9648, name: 'Mystery' },
+  { id: 10749, name: 'Romance' },
+  { id: 878, name: 'Science Fiction' },
+  { id: 10770, name: 'TV Movie' },
+  { id: 53, name: 'Thriller' },
+  { id: 10752, name: 'War' },
+  { id: 37, name: 'Western' },
+];
+
+// TV Genres
+export const TV_GENRES: Genre[] = [
+  { id: 10759, name: 'Action & Adventure' },
+  { id: 16, name: 'Animation' },
+  { id: 35, name: 'Comedy' },
+  { id: 80, name: 'Crime' },
+  { id: 99, name: 'Documentary' },
+  { id: 18, name: 'Drama' },
+  { id: 10751, name: 'Family' },
+  { id: 10762, name: 'Kids' },
+  { id: 9648, name: 'Mystery' },
+  { id: 10763, name: 'News' },
+  { id: 10764, name: 'Reality' },
+  { id: 10765, name: 'Sci-Fi & Fantasy' },
+  { id: 10766, name: 'Soap' },
+  { id: 10767, name: 'Talk' },
+  { id: 10768, name: 'War & Politics' },
+  { id: 37, name: 'Western' },
+];
+
+// Home Page Category Rows
+export const HOME_CATEGORIES: CategoryRow[] = [
+  { id: 'trending', title: 'Trending Now', endpoint: '/trending/all/week', mediaType: 'all' },
+  { id: 'netflix-originals', title: 'Netflix Originals', endpoint: '/discover/tv?with_networks=213', mediaType: 'tv' },
+  { id: 'top-rated', title: 'Top Rated', endpoint: '/movie/top_rated', mediaType: 'movie' },
+  { id: 'action', title: 'Action Movies', endpoint: '/discover/movie?with_genres=28', mediaType: 'movie' },
+  { id: 'comedy', title: 'Comedy Movies', endpoint: '/discover/movie?with_genres=35', mediaType: 'movie' },
+  { id: 'horror', title: 'Horror Movies', endpoint: '/discover/movie?with_genres=27', mediaType: 'movie' },
+  { id: 'romance', title: 'Romance Movies', endpoint: '/discover/movie?with_genres=10749', mediaType: 'movie' },
+  { id: 'documentaries', title: 'Documentaries', endpoint: '/discover/movie?with_genres=99', mediaType: 'movie' },
+  { id: 'tv-trending', title: 'Trending TV Shows', endpoint: '/trending/tv/week', mediaType: 'tv' },
+  { id: 'tv-top-rated', title: 'Top Rated TV Shows', endpoint: '/tv/top_rated', mediaType: 'tv' },
+];
+
+// Maturity Ratings
+export const MATURITY_RATINGS = {
+  G: { label: 'G', color: 'bg-green-600', description: 'General Audiences' },
+  PG: { label: 'PG', color: 'bg-yellow-600', description: 'Parental Guidance' },
+  'PG-13': { label: 'PG-13', color: 'bg-orange-600', description: 'Parents Strongly Cautioned' },
+  R: { label: 'R', color: 'bg-red-600', description: 'Restricted' },
+  'NC-17': { label: 'NC-17', color: 'bg-red-800', description: 'Adults Only' },
+  'TV-Y': { label: 'TV-Y', color: 'bg-green-500', description: 'All Children' },
+  'TV-Y7': { label: 'TV-Y7', color: 'bg-green-600', description: 'Directed to Older Children' },
+  'TV-G': { label: 'TV-G', color: 'bg-green-600', description: 'General Audience' },
+  'TV-PG': { label: 'TV-PG', color: 'bg-yellow-600', description: 'Parental Guidance' },
+  'TV-14': { label: 'TV-14', color: 'bg-orange-600', description: 'Parents Strongly Cautioned' },
+  'TV-MA': { label: 'TV-MA', color: 'bg-red-600', description: 'Mature Audience Only' },
+};
+
+// Animation Variants
+export const ANIMATION_VARIANTS = {
+  fadeIn: {
+    initial: { opacity: 0 },
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
+  },
+  slideUp: {
+    initial: { opacity: 0, y: 40 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: -20 },
+  },
+  slideLeft: {
+    initial: { opacity: 0, x: 60 },
+    animate: { opacity: 1, x: 0 },
+    exit: { opacity: 0, x: -20 },
+  },
+  scale: {
+    initial: { opacity: 0, scale: 0.9 },
+    animate: { opacity: 1, scale: 1 },
+    exit: { opacity: 0, scale: 0.9 },
+  },
+  cardHover: {
+    rest: { scale: 1, zIndex: 1 },
+    hover: { scale: 1.3, zIndex: 50, transition: { delay: 0.3, duration: 0.3 } },
+  },
+};
+
+// Local Storage Keys
+export const STORAGE_KEYS = {
+  watchlist: 'netflix-watchlist',
+  ratings: 'netflix-ratings',
+  history: 'netflix-history',
+  preferences: 'netflix-preferences',
+  recentSearches: 'netflix-recent-searches',
+};
+
+// Navigation Items
+export const NAV_ITEMS = [
+  { label: 'Home', href: '/' },
+  { label: 'TV Shows', href: '/browse?type=tv' },
+  { label: 'Movies', href: '/browse?type=movie' },
+  { label: 'New & Popular', href: '/browse?sort=popularity.desc' },
+  { label: 'My List', href: '/my-list' },
+];
+
+// Sort Options
+export const SORT_OPTIONS = [
+  { value: 'popularity.desc', label: 'Most Popular' },
+  { value: 'popularity.asc', label: 'Least Popular' },
+  { value: 'vote_average.desc', label: 'Highest Rated' },
+  { value: 'vote_average.asc', label: 'Lowest Rated' },
+  { value: 'release_date.desc', label: 'Newest First' },
+  { value: 'release_date.asc', label: 'Oldest First' },
+  { value: 'original_title.asc', label: 'A-Z' },
+  { value: 'original_title.desc', label: 'Z-A' },
+];
+
+// Netflix Red Color
+export const NETFLIX_RED = '#E50914';
+
+=====================================
+FILE: lib/utils.ts
+=====================================
+
+// ============================================================
+// NETFLIX CLONE - UTILITY FUNCTIONS
+// ============================================================
+
+import { type ClassValue, clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+import { API_CONFIG, IMAGE_SIZES, MOVIE_GENRES, TV_GENRES } from './constants';
+import type { Movie, TVShow, MediaItem, Genre } from '@/types/movie';
+
+// Tailwind merge
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+// ============================================================
+// IMAGE URL HELPERS
+// ============================================================
+
+export function getPosterUrl(
+  path: string | null,
+  size: keyof typeof IMAGE_SIZES.poster = 'medium'
+): string {
+  if (!path) return '/placeholder-poster.jpg';
+  return `${API_CONFIG.IMAGE_BASE}/${IMAGE_SIZES.poster[size]}${path}`;
+}
+
+export function getBackdropUrl(
+  path: string | null,
+  size: keyof typeof IMAGE_SIZES.backdrop = 'large'
+): string {
+  if (!path) return '/placeholder-backdrop.jpg';
+  return `${API_CONFIG.IMAGE_BASE}/${IMAGE_SIZES.backdrop[size]}${path}`;
+}
+
+export function getProfileUrl(
+  path: string | null,
+  size: keyof typeof IMAGE_SIZES.profile = 'medium'
+): string {
+  if (!path) return '/placeholder-profile.jpg';
+  return `${API_CONFIG.IMAGE_BASE}/${IMAGE_SIZES.profile[size]}${path}`;
+}
+
+export function getLogoUrl(
+  path: string | null,
+  size: keyof typeof IMAGE_SIZES.logo = 'medium'
+): string {
+  if (!path) return '';
+  return `${API_CONFIG.IMAGE_BASE}/${IMAGE_SIZES.logo[size]}${path}`;
+}
+
+// YouTube thumbnail
+export function getYoutubeThumbnail(key: string): string {
+  return `https://img.youtube.com/vi/${key}/maxresdefault.jpg`;
+}
+
+// YouTube embed URL
+export function getYoutubeEmbedUrl(key: string, autoplay: boolean = false): string {
+  return `https://www.youtube.com/embed/${key}?autoplay=${autoplay ? 1 : 0}&mute=1`;
+}
+
+// ============================================================
+// DATA HELPERS
+// ============================================================
+
+// Get title (works for both Movie and TVShow)
+export function getTitle(item: Movie | TVShow | MediaItem): string {
+  if ('title' in item) return item.title;
+  if ('name' in item) return item.name;
+  return 'Unknown';
+}
+
+// Get release year
+export function getReleaseYear(item: Movie | TVShow | MediaItem): string {
+  const date = 'release_date' in item ? item.release_date : 'first_air_date' in item ? item.first_air_date : '';
+  if (!date) return '';
+  return new Date(date).getFullYear().toString();
+}
+
+// Get release date formatted
+export function formatDate(dateString: string): string {
+  if (!dateString) return '';
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+// Format runtime
+export function formatRuntime(minutes: number): string {
+  if (!minutes) return '';
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours === 0) return `${mins}m`;
+  if (mins === 0) return `${hours}h`;
+  return `${hours}h ${mins}m`;
+}
+
+// Get genre names from IDs
+export function getGenreNames(genreIds: number[], mediaType: 'movie' | 'tv' = 'movie'): string[] {
+  const genres = mediaType === 'tv' ? TV_GENRES : MOVIE_GENRES;
+  return genreIds
+    .map(id => genres.find(g => g.id === id)?.name)
+    .filter(Boolean) as string[];
+}
+
+// Get genre by ID
+export function getGenreById(id: number, mediaType: 'movie' | 'tv' = 'movie'): Genre | undefined {
+  const genres = mediaType === 'tv' ? TV_GENRES : MOVIE_GENRES;
+  return genres.find(g => g.id === id);
+}
+
+// Format vote average
+export function formatRating(rating: number): string {
+  return rating.toFixed(1);
+}
+
+// Get rating color
+export function getRatingColor(rating: number): string {
+  if (rating >= 8) return 'text-green-500';
+  if (rating >= 6) return 'text-yellow-500';
+  if (rating >= 4) return 'text-orange-500';
+  return 'text-red-500';
+}
+
+// Get rating background color
+export function getRatingBgColor(rating: number): string {
+  if (rating >= 8) return 'bg-green-500';
+  if (rating >= 6) return 'bg-yellow-500';
+  if (rating >= 4) return 'bg-orange-500';
+  return 'bg-red-500';
+}
+
+// Format number with commas
+export function formatNumber(num: number): string {
+  return new Intl.NumberFormat('en-US').format(num);
+}
+
+// Format currency
+export function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+// Truncate text
+export function truncateText(text: string, maxLength: number): string {
+  if (!text || text.length <= maxLength) return text;
+  return text.slice(0, maxLength).trim() + '...';
+}
+
+// ============================================================
+// MEDIA TYPE HELPERS
+// ============================================================
+
+// Check if item is a movie
+export function isMovie(item: Movie | TVShow | MediaItem): item is Movie {
+  return 'title' in item || item.media_type === 'movie';
+}
+
+// Check if item is a TV show
+export function isTVShow(item: Movie | TVShow | MediaItem): item is TVShow {
+  return 'name' in item || item.media_type === 'tv';
+}
+
+// Get media type
+export function getMediaType(item: Movie | TVShow | MediaItem): 'movie' | 'tv' {
+  if (item.media_type) return item.media_type;
+  return isMovie(item) ? 'movie' : 'tv';
+}
+
+// ============================================================
+// LOCAL STORAGE HELPERS
+// ============================================================
+
+export const storage = {
+  get<T>(key: string, defaultValue: T): T {
+    if (typeof window === 'undefined') return defaultValue;
+    try {
+      const item = localStorage.getItem(key);
+      return item ? JSON.parse(item) : defaultValue;
+    } catch {
+      return defaultValue;
+    }
+  },
+
+  set<T>(key: string, value: T): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.error('Storage error:', error);
+    }
+  },
+
+  remove(key: string): void {
+    if (typeof window === 'undefined') return;
+    localStorage.removeItem(key);
+  },
+};
+
+// ============================================================
+// MISC HELPERS
+// ============================================================
+
+// Debounce function
+export function debounce<T extends (...args: unknown[]) => unknown>(
+  func: T,
+  wait: number
+): (...args: Parameters<T>) => void {
+  let timeout: NodeJS.Timeout;
+  return (...args: Parameters<T>) => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func(...args), wait);
+  };
+}
+
+// Generate unique ID
+export function generateId(): string {
+  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+}
+
+// Shuffle array
+export function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+// Random item from array
+export function randomItem<T>(array: T[]): T {
+  return array[Math.floor(Math.random() * array.length)];
+}
+
+=====================================
+FILE: stores/netflixStore.ts
+=====================================
+
+// ============================================================
+// NETFLIX CLONE - ZUSTAND STORE
+// ============================================================
+
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { STORAGE_KEYS } from '@/lib/constants';
+import type { WatchlistItem, UserRating, WatchHistory, Movie, TVShow, MediaItem } from '@/types/movie';
+import { getTitle, getMediaType } from '@/lib/utils';
+
+// ============================================================
+// STATE INTERFACE
+// ============================================================
+
+interface NetflixState {
+  // Watchlist
+  watchlist: WatchlistItem[];
+
+  // User Ratings
+  ratings: UserRating[];
+
+  // Watch History
+  history: WatchHistory[];
+
+  // Recent Searches
+  recentSearches: string[];
+
+  // UI State
+  isModalOpen: boolean;
+  selectedItem: MediaItem | null;
+  isMuted: boolean;
+  isTrailerPlaying: boolean;
+
+  // Browse State
+  activeGenre: number | null;
+  sortBy: string;
+}
+
+interface NetflixActions {
+  // Watchlist Actions
+  addToWatchlist: (item: Movie | TVShow | MediaItem) => void;
+  removeFromWatchlist: (id: number) => void;
+  isInWatchlist: (id: number) => boolean;
+  clearWatchlist: () => void;
+
+  // Rating Actions
+  setRating: (id: number, mediaType: 'movie' | 'tv', rating: number) => void;
+  getRating: (id: number) => number | null;
+  removeRating: (id: number) => void;
+
+  // History Actions
+  addToHistory: (item: Movie | TVShow | MediaItem, progress?: number) => void;
+  updateProgress: (id: number, progress: number) => void;
+  removeFromHistory: (id: number) => void;
+  clearHistory: () => void;
+
+  // Search Actions
+  addRecentSearch: (query: string) => void;
+  removeRecentSearch: (query: string) => void;
+  clearRecentSearches: () => void;
+
+  // UI Actions
+  openModal: (item: MediaItem) => void;
+  closeModal: () => void;
+  toggleMute: () => void;
+  setTrailerPlaying: (playing: boolean) => void;
+
+  // Browse Actions
+  setActiveGenre: (genreId: number | null) => void;
+  setSortBy: (sort: string) => void;
+
+  // Reset
+  reset: () => void;
+}
+
+type NetflixStore = NetflixState & NetflixActions;
+
+// ============================================================
+// INITIAL STATE
+// ============================================================
+
+const initialState: NetflixState = {
+  watchlist: [],
+  ratings: [],
+  history: [],
+  recentSearches: [],
+  isModalOpen: false,
+  selectedItem: null,
+  isMuted: true,
+  isTrailerPlaying: false,
+  activeGenre: null,
+  sortBy: 'popularity.desc',
+};
+
+// ============================================================
+// STORE
+// ============================================================
+
+export const useNetflixStore = create<NetflixStore>()(
+  persist(
+    (set, get) => ({
+      ...initialState,
+
+      // ========== WATCHLIST ==========
+      addToWatchlist: (item) => {
+        const watchlistItem: WatchlistItem = {
+          id: item.id,
+          media_type: getMediaType(item),
+          title: getTitle(item),
+          poster_path: item.poster_path,
+          backdrop_path: item.backdrop_path,
+          vote_average: item.vote_average,
+          addedAt: Date.now(),
+        };
+
+        set((state) => ({
+          watchlist: [watchlistItem, ...state.watchlist.filter(w => w.id !== item.id)],
+        }));
+      },
+
+      removeFromWatchlist: (id) => {
+        set((state) => ({
+          watchlist: state.watchlist.filter(w => w.id !== id),
+        }));
+      },
+
+      isInWatchlist: (id) => {
+        return get().watchlist.some(w => w.id === id);
+      },
+
+      clearWatchlist: () => set({ watchlist: [] }),
+
+      // ========== RATINGS ==========
+      setRating: (id, mediaType, rating) => {
+        const newRating: UserRating = {
+          id,
+          media_type: mediaType,
+          rating,
+          createdAt: Date.now(),
+        };
+
+        set((state) => ({
+          ratings: [newRating, ...state.ratings.filter(r => r.id !== id)],
+        }));
+      },
+
+      getRating: (id) => {
+        const rating = get().ratings.find(r => r.id === id);
+        return rating?.rating ?? null;
+      },
+
+      removeRating: (id) => {
+        set((state) => ({
+          ratings: state.ratings.filter(r => r.id !== id),
+        }));
+      },
+
+      // ========== HISTORY ==========
+      addToHistory: (item, progress = 0) => {
+        const historyItem: WatchHistory = {
+          id: item.id,
+          media_type: getMediaType(item),
+          title: getTitle(item),
+          poster_path: item.poster_path,
+          progress,
+          lastWatched: Date.now(),
+        };
+
+        set((state) => ({
+          history: [historyItem, ...state.history.filter(h => h.id !== item.id)].slice(0, 50),
+        }));
+      },
+
+      updateProgress: (id, progress) => {
+        set((state) => ({
+          history: state.history.map(h =>
+            h.id === id ? { ...h, progress, lastWatched: Date.now() } : h
+          ),
+        }));
+      },
+
+      removeFromHistory: (id) => {
+        set((state) => ({
+          history: state.history.filter(h => h.id !== id),
+        }));
+      },
+
+      clearHistory: () => set({ history: [] }),
+
+      // ========== SEARCH ==========
+      addRecentSearch: (query) => {
+        if (!query.trim()) return;
+        set((state) => ({
+          recentSearches: [query, ...state.recentSearches.filter(s => s !== query)].slice(0, 10),
+        }));
+      },
+
+      removeRecentSearch: (query) => {
+        set((state) => ({
+          recentSearches: state.recentSearches.filter(s => s !== query),
+        }));
+      },
+
+      clearRecentSearches: () => set({ recentSearches: [] }),
+
+      // ========== UI ==========
+      openModal: (item) => set({ isModalOpen: true, selectedItem: item }),
+      closeModal: () => set({ isModalOpen: false, selectedItem: null, isTrailerPlaying: false }),
+      toggleMute: () => set((state) => ({ isMuted: !state.isMuted })),
+      setTrailerPlaying: (playing) => set({ isTrailerPlaying: playing }),
+
+      // ========== BROWSE ==========
+      setActiveGenre: (genreId) => set({ activeGenre: genreId }),
+      setSortBy: (sort) => set({ sortBy: sort }),
+
+      // ========== RESET ==========
+      reset: () => set(initialState),
+    }),
+    {
+      name: STORAGE_KEYS.preferences,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        watchlist: state.watchlist,
+        ratings: state.ratings,
+        history: state.history,
+        recentSearches: state.recentSearches,
+        isMuted: state.isMuted,
+      }),
+    }
+  )
+);
+
+// ============================================================
+// SELECTORS
+// ============================================================
+
+export const selectWatchlist = (state: NetflixStore) => state.watchlist;
+export const selectHistory = (state: NetflixStore) => state.history;
+export const selectRecentSearches = (state: NetflixStore) => state.recentSearches;
+export const selectIsModalOpen = (state: NetflixStore) => state.isModalOpen;
+export const selectSelectedItem = (state: NetflixStore) => state.selectedItem;
+
+=====================================
+FILE: types/movie.ts
+=====================================
+
+// ============================================================
+// NETFLIX CLONE - TYPE DEFINITIONS
+// ============================================================
+
+// Base Movie Type
+export interface Movie {
+  id: number;
+  title: string;
+  original_title: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date: string;
+  vote_average: number;
+  vote_count: number;
+  popularity: number;
+  adult: boolean;
+  genre_ids: number[];
+  original_language: string;
+  video: boolean;
+  media_type?: 'movie' | 'tv';
+}
+
+// TV Show Type
+export interface TVShow {
+  id: number;
+  name: string;
+  original_name: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  first_air_date: string;
+  vote_average: number;
+  vote_count: number;
+  popularity: number;
+  genre_ids: number[];
+  origin_country: string[];
+  original_language: string;
+  media_type?: 'movie' | 'tv';
+}
+
+// Combined Media Type
+export type MediaItem = (Movie | TVShow) & { media_type: 'movie' | 'tv' };
+
+// Movie Detail (extended)
+export interface MovieDetail extends Movie {
+  budget: number;
+  revenue: number;
+  runtime: number;
+  status: string;
+  tagline: string;
+  genres: Genre[];
+  production_companies: ProductionCompany[];
+  production_countries: ProductionCountry[];
+  spoken_languages: SpokenLanguage[];
+  belongs_to_collection: Collection | null;
+  homepage: string;
+  imdb_id: string;
+  videos?: VideoResults;
+  credits?: Credits;
+  similar?: MovieResults;
+  recommendations?: MovieResults;
+  images?: ImageResults;
+}
+
+// TV Show Detail
+export interface TVShowDetail extends TVShow {
+  created_by: Creator[];
+  episode_run_time: number[];
+  genres: Genre[];
+  homepage: string;
+  in_production: boolean;
+  languages: string[];
+  last_air_date: string;
+  last_episode_to_air: Episode | null;
+  next_episode_to_air: Episode | null;
+  networks: Network[];
+  number_of_episodes: number;
+  number_of_seasons: number;
+  production_companies: ProductionCompany[];
+  seasons: Season[];
+  status: string;
+  tagline: string;
+  type: string;
+  videos?: VideoResults;
+  credits?: Credits;
+  similar?: TVShowResults;
+  recommendations?: TVShowResults;
+}
+
+// Genre
+export interface Genre {
+  id: number;
+  name: string;
+}
+
+// Video (Trailer, Teaser, etc)
+export interface Video {
+  id: string;
+  iso_639_1: string;
+  iso_3166_1: string;
+  key: string;
+  name: string;
+  site: string;
+  size: number;
+  type: 'Trailer' | 'Teaser' | 'Clip' | 'Featurette' | 'Behind the Scenes' | 'Bloopers';
+  official: boolean;
+  published_at: string;
+}
+
+export interface VideoResults {
+  results: Video[];
+}
+
+// Cast & Crew
+export interface Cast {
+  id: number;
+  name: string;
+  original_name: string;
+  character: string;
+  profile_path: string | null;
+  order: number;
+  known_for_department: string;
+}
+
+export interface Crew {
+  id: number;
+  name: string;
+  original_name: string;
+  job: string;
+  department: string;
+  profile_path: string | null;
+}
+
+export interface Credits {
+  cast: Cast[];
+  crew: Crew[];
+}
+
+// Images
+export interface ImageItem {
+  aspect_ratio: number;
+  file_path: string;
+  height: number;
+  width: number;
+  vote_average: number;
+  vote_count: number;
+}
+
+export interface ImageResults {
+  backdrops: ImageItem[];
+  posters: ImageItem[];
+  logos: ImageItem[];
+}
+
+// Production
+export interface ProductionCompany {
+  id: number;
+  logo_path: string | null;
+  name: string;
+  origin_country: string;
+}
+
+export interface ProductionCountry {
+  iso_3166_1: string;
+  name: string;
+}
+
+export interface SpokenLanguage {
+  english_name: string;
+  iso_639_1: string;
+  name: string;
+}
+
+// Collection
+export interface Collection {
+  id: number;
+  name: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+}
+
+// TV Specific
+export interface Creator {
+  id: number;
+  name: string;
+  profile_path: string | null;
+}
+
+export interface Episode {
+  id: number;
+  name: string;
+  overview: string;
+  air_date: string;
+  episode_number: number;
+  season_number: number;
+  still_path: string | null;
+  vote_average: number;
+  runtime: number;
+}
+
+export interface Season {
+  id: number;
+  name: string;
+  overview: string;
+  poster_path: string | null;
+  season_number: number;
+  episode_count: number;
+  air_date: string;
+}
+
+export interface Network {
+  id: number;
+  name: string;
+  logo_path: string | null;
+  origin_country: string;
+}
+
+// API Response Types
+export interface MovieResults {
+  page: number;
+  results: Movie[];
+  total_pages: number;
+  total_results: number;
+}
+
+export interface TVShowResults {
+  page: number;
+  results: TVShow[];
+  total_pages: number;
+  total_results: number;
+}
+
+export interface MultiSearchResults {
+  page: number;
+  results: MediaItem[];
+  total_pages: number;
+  total_results: number;
+}
+
+// Review
+export interface Review {
+  id: string;
+  author: string;
+  author_details: {
+    name: string;
+    username: string;
+    avatar_path: string | null;
+    rating: number | null;
+  };
+  content: string;
+  created_at: string;
+  updated_at: string;
+  url: string;
+}
+
+export interface ReviewResults {
+  page: number;
+  results: Review[];
+  total_pages: number;
+  total_results: number;
+}
+
+// User Types (Local)
+export interface WatchlistItem {
+  id: number;
+  media_type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  vote_average: number;
+  addedAt: number;
+}
+
+export interface UserRating {
+  id: number;
+  media_type: 'movie' | 'tv';
+  rating: number;
+  createdAt: number;
+}
+
+export interface WatchHistory {
+  id: number;
+  media_type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  progress: number; // 0-100
+  lastWatched: number;
+}
+
+// Category Row Type
+export interface CategoryRow {
+  id: string;
+  title: string;
+  endpoint: string;
+  mediaType?: 'movie' | 'tv' | 'all';
+}
+
+=====================================
+COLLECTION COMPLETE
+Total Files: 0
+=====================================

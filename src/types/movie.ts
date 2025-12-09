@@ -2,7 +2,6 @@
 // NETFLIX CLONE - TYPE DEFINITIONS
 // ============================================================
 
-// Base Movie Type
 export interface Movie {
   id: number;
   title: string;
@@ -21,7 +20,6 @@ export interface Movie {
   media_type?: 'movie' | 'tv';
 }
 
-// TV Show Type
 export interface TVShow {
   id: number;
   name: string;
@@ -36,13 +34,12 @@ export interface TVShow {
   genre_ids: number[];
   origin_country: string[];
   original_language: string;
+  adult?: boolean;
   media_type?: 'movie' | 'tv';
 }
 
-// Combined Media Type
 export type MediaItem = (Movie | TVShow) & { media_type: 'movie' | 'tv' };
 
-// Movie Detail (extended)
 export interface MovieDetail extends Movie {
   budget: number;
   revenue: number;
@@ -63,7 +60,6 @@ export interface MovieDetail extends Movie {
   images?: ImageResults;
 }
 
-// TV Show Detail
 export interface TVShowDetail extends TVShow {
   created_by: Creator[];
   episode_run_time: number[];
@@ -88,13 +84,11 @@ export interface TVShowDetail extends TVShow {
   recommendations?: TVShowResults;
 }
 
-// Genre
 export interface Genre {
   id: number;
   name: string;
 }
 
-// Video (Trailer, Teaser, etc)
 export interface Video {
   id: string;
   iso_639_1: string;
@@ -112,7 +106,6 @@ export interface VideoResults {
   results: Video[];
 }
 
-// Cast & Crew
 export interface Cast {
   id: number;
   name: string;
@@ -137,7 +130,6 @@ export interface Credits {
   crew: Crew[];
 }
 
-// Images
 export interface ImageItem {
   aspect_ratio: number;
   file_path: string;
@@ -153,7 +145,6 @@ export interface ImageResults {
   logos: ImageItem[];
 }
 
-// Production
 export interface ProductionCompany {
   id: number;
   logo_path: string | null;
@@ -172,7 +163,6 @@ export interface SpokenLanguage {
   name: string;
 }
 
-// Collection
 export interface Collection {
   id: number;
   name: string;
@@ -180,7 +170,6 @@ export interface Collection {
   backdrop_path: string | null;
 }
 
-// TV Specific
 export interface Creator {
   id: number;
   name: string;
@@ -216,7 +205,6 @@ export interface Network {
   origin_country: string;
 }
 
-// API Response Types
 export interface MovieResults {
   page: number;
   results: Movie[];
@@ -238,7 +226,6 @@ export interface MultiSearchResults {
   total_results: number;
 }
 
-// Review
 export interface Review {
   id: string;
   author: string;
@@ -261,7 +248,6 @@ export interface ReviewResults {
   total_results: number;
 }
 
-// User Types (Local)
 export interface WatchlistItem {
   id: number;
   media_type: 'movie' | 'tv';
@@ -284,11 +270,11 @@ export interface WatchHistory {
   media_type: 'movie' | 'tv';
   title: string;
   poster_path: string | null;
-  progress: number; // 0-100
+  vote_average: number;
+  progress: number;
   lastWatched: number;
 }
 
-// Category Row Type
 export interface CategoryRow {
   id: string;
   title: string;
